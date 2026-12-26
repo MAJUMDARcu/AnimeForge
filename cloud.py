@@ -18,12 +18,13 @@ def call(method,url,**kwargs):
 
 def compare():
     headers={}
-    if token:
+    # Free personal profiles may omit canPay. Require explicit non-Pro status.
+    if token and model=="animegen":
         profile = call("GET","https://huggingface.co/api/whoami-v2",headers={"Authorization":"Bearer "+token}).json()
-        if profile.get("isPro") is not False or profile.get("type")!="user" or profile.get("canPay") is not False:
+        if profile.get("isPro") is not False or profile.get("type")!="user" or profile.get("canPay", False) is not False:
             return "Skipped · could not confirm a free account without billing"
         headers={"X-HF-Authorization":"Bearer "+token}
-    elif model!="wan" and not os.getenv("TEST_MODEL"):
+    elif model!="wan":
         return "AI comparison unavailable · no HF_TOKEN configured"
     else:
         print("Testing public Space without account credentials")
