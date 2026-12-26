@@ -2,7 +2,19 @@
 
 [Watch Palm Strike](https://majumdarcu.github.io/AnimeForge/) · [Build history and MP4 artifacts](https://github.com/MAJUMDARcu/AnimeForge/actions/workflows/demo.yml)
 
-An open-source, three-second combat animation demo. The renderer uses jointed 2D poses, separate attack and recovery timing, impact frames and ballistic sparks. Every build varies the particles, scenery and side assignment. The core choreography repeats. The optional AI comparison uses a separate original starting image.
+[Watch the 38-second cut](https://majumdarcu.github.io/AnimeForge/duel.mp4) · [Shot sheet](https://majumdarcu.github.io/AnimeForge/storyboard.jpg) · [Edit timeline](https://majumdarcu.github.io/AnimeForge/film.json)
+
+## The duel
+
+The film follows two original fighters through a palm strike, a counterattack and an energy clash. The silent edit targets 832 × 480 at 24 fps. Twelve shots run for three seconds each. The final shot runs for two seconds. The hosted build decodes the MP4 and requires exactly 912 frames and 38 seconds before publication.
+
+The shot list in film.py describes intended motion. Both models receive the same character artwork. Within exchanges the renderer passes the last decoded frame to the next shot. At new exchanges it returns to the original image to reduce accumulated drift. Generative motion, anatomy and poses may vary. The storyboard shows a sample at 1.65 seconds in each source shot.
+
+The public duel-v1 folder holds finished shots. Subsequent builds reuse them and resume missing shots when GPU service is available. After all 13 are complete the finished cut persists while the short model comparisons refresh. To produce a different sequence change the prompts in film.py and use a new folder version. When at least six shots are available but some are missing, the page labels the temporary retimed version as a slow-motion preview.
+
+## Three-second studies
+
+The separate procedural demo is rendered from code. The renderer uses jointed 2D poses, separate attack and recovery timing, impact frames and ballistic sparks. Every build varies the particles, scenery and side assignment. The core choreography repeats. The optional AI comparison uses a separate original starting image.
 
 ![Original opening frame](opening.png)
 
