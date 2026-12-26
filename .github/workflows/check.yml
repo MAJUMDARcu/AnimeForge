@@ -1,0 +1,40 @@
+name: Test both video Spaces
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  test:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      max-parallel: 1
+      fail-fast: false
+      matrix:
+        model: [wan, animegen]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          mkdir site
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg python3-requests
+      - name: Submit one test and check MP4
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          TEST_MODEL: ${{ matrix.model }}
+        run: |
+          /usr/bin/python3 cloud.py
+          if test -s site/model.mp4; then
+            ffprobe -v error -show_entries stream=width,height,duration site/model.mp4
+          else
+            echo "::error::$(cat site/status.json)"
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.model }}-test
+          path: site
+          retention-days: 7
