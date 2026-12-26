@@ -41,6 +41,14 @@ for key, filename in [("causvid","causvid.mp4"),("wan","model.mp4")]:
     path = site / filename
     status.unlink(missing_ok=True)
     temp.unlink(missing_ok=True)
+    if os.getenv("GITHUB_EVENT_NAME")=="push":
+        try:
+            if restore(path):
+                results[key]="previous"
+                continue
+        except (requests.RequestException,OSError):
+            pass
+        path.unlink(missing_ok=True)
     reason = "Render unavailable"
     try:
         subprocess.run([sys.executable,"cloud.py"],env=env,timeout=360,check=True)

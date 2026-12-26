@@ -48,7 +48,7 @@ def restore(name,p):
 def render(i, source, target):
     with open("shot.json","w") as f:
         json.dump({"prompt":identity+shots[i],"model":"wan"},f)
-    output=Path("take")
+    output=Path(f"take-{i:02}")
     output.mkdir(exist_ok=True)
     clip=output/"model.mp4"
     clip.unlink(missing_ok=True)
@@ -57,6 +57,7 @@ def render(i, source, target):
     if usable(clip):
         shutil.copyfile(clip,target)
         return True
+    print("No usable shot:",(output/"status.json").read_text(),flush=True)
     return False
 
 def assemble(clips):

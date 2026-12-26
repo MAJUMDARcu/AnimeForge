@@ -73,7 +73,7 @@ except Exception as exc:
     status="Cloud comparison skipped · "+type(exc).__name__
 if status=="candidate":
     try:
-        subprocess.run(["ffmpeg","-v","error","-protocol_whitelist","file","-i","candidate.mp4","-an","-t","3","-pix_fmt","yuv420p","-movflags","+faststart","site/model.mp4"],check=True,timeout=45)
+        subprocess.run(["ffmpeg","-v","error","-protocol_whitelist","file","-i","candidate.mp4","-an","-t","3","-pix_fmt","yuv420p","-movflags","+faststart",str(site/"model.mp4")],check=True,timeout=45)
         status="ready"
     except Exception:
         (site/"model.mp4").unlink(missing_ok=True)
