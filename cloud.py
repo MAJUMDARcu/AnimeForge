@@ -23,6 +23,7 @@ def compare():
         profile = call("GET","https://huggingface.co/api/whoami-v2",headers={"Authorization":"Bearer "+token}).json()
         if profile.get("isPro") is not False or profile.get("type")!="user" or profile.get("canPay", False) is not False:
             return "Skipped · could not confirm a free account without billing"
+        print("Hugging Face verified a free personal token")
         headers={"X-HF-Authorization":"Bearer "+token}
     elif model!="wan":
         return "AI comparison unavailable · no HF_TOKEN configured"
@@ -43,9 +44,12 @@ def compare():
         body={"data":[data[p["parameter_name"]] for p in params]}
         endpoint="/call/generate_video"
     else:
-        body=data
-        endpoint="/call/v2/generate_video"
+        # Use the same ordered Gradio transport as the working Wan integration.
+        params=schema["named_endpoints"]["/generate_video"]["parameters"]
+        body={"data":[data[p["parameter_name"]] for p in params]}
+        endpoint="/call/generate_video"
     job=call("POST",base+endpoint,headers=headers,json=body).json()["event_id"]
+    print("Job accepted by Space")
     with call("GET",base+"/call/generate_video/"+job,headers=headers,stream=True) as res:
         event=""
         for line in res.iter_lines(decode_unicode=True):
@@ -54,6 +58,12 @@ def compare():
             if not line.startswith("data:"):
                 continue
             if event=="error":
+                # Do not log raw provider errors, which can include secrets.
+                failure=line.lower()
+                if "authenticationerror" in failure:
+                    return "Hosted app returned AuthenticationError after accepting the job"
+                if "zerogpu" in failure and "quota" in failure:
+                    return "ZeroGPU quota exhausted"
                 for marker in ("quota", "runs limit", "authentication", "log in", "sign in", "invalid", "timeout"):
                     if marker in line.lower():
                         return "Space error: "+marker
