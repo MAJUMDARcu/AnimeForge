@@ -1,5 +1,11 @@
 name: Test both video Spaces
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        type: choice
+        options: [both, wan, animegen]
+        default: both
 permissions:
   contents: read
 jobs:
@@ -11,7 +17,7 @@ jobs:
       max-parallel: 1
       fail-fast: false
       matrix:
-        model: [wan, animegen]
+        model: ${{ fromJSON(inputs.model == 'wan' && '["wan"]' || inputs.model == 'animegen' && '["animegen"]' || '["wan","animegen"]') }}
     steps:
       - uses: actions/checkout@v4
         with:
