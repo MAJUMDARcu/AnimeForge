@@ -23,7 +23,7 @@ def compare():
         if profile.get("isPro") is not False or profile.get("type")!="user" or profile.get("canPay") is not False:
             return "Skipped · could not confirm a free account without billing"
         headers={"X-HF-Authorization":"Bearer "+token}
-    elif not os.getenv("TEST_MODEL"):
+    elif model!="wan" and not os.getenv("TEST_MODEL"):
         return "AI comparison unavailable · no HF_TOKEN configured"
     else:
         print("Testing public Space without account credentials")
