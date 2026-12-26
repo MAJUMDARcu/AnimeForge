@@ -16,7 +16,8 @@ jobs:
           def get(url):
               return json.load(u.urlopen(url,timeout=12))
           for query in ["anisora","ltx-video-distilled","hunyuanvideo-1.5","wan2.1-i2v","framepack","LTX-2.3-I2V","wan2.2-5b","anime-i2v"]:
-              spaces=get("https://huggingface.co/api/spaces?search="+query+"&limit=60&expand=runtime&expand=host")
+              try: spaces=get("https://huggingface.co/api/spaces?search="+query+"&limit=60&expand=runtime")
+              except Exception: spaces=get("https://huggingface.co/api/spaces?search="+query+"&limit=15")
               for s in spaces:
                   r=s.get("runtime") or {}
                   if query=="anisora" or (r.get("stage")=="RUNNING" and "zero" in str(r.get("hardware"))):
