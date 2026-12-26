@@ -32,10 +32,10 @@ jobs:
           ffmpeg -v error -i site/fight.mp4 -f null -
           ffprobe -v error -show_entries stream=width,height,nb_frames,duration site/fight.mp4
           test "$(ffprobe -v error -select_streams v:0 -show_entries stream=nb_frames -of csv=p=0 site/fight.mp4)" = 72
-      - name: Compare with a free Space if configured
+      - name: Build both free Space demos
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
-        run: /usr/bin/python3 cloud.py
+        run: /usr/bin/python3 publish.py
       - uses: actions/upload-artifact@v4
         with:
           name: AnimeForge
@@ -57,3 +57,4 @@ jobs:
     steps:
       - id: deploy
         uses: actions/deploy-pages@v4
+
