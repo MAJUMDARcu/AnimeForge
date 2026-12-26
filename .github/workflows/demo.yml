@@ -15,7 +15,7 @@ jobs:
   build:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 16
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
@@ -34,6 +34,8 @@ jobs:
           test "$(ffprobe -v error -select_streams v:0 -show_entries stream=nb_frames -of csv=p=0 site/fight.mp4)" = 72
       - name: Build both free Space demos
         run: /usr/bin/python3 publish.py
+      - name: Chain shots and validate 38-second film
+        run: /usr/bin/python3 -u film.py
       - uses: actions/upload-artifact@v4
         with:
           name: AnimeForge

@@ -3,9 +3,9 @@ import json, os, pathlib, subprocess
 from urllib.parse import urlparse
 import requests
 
-site = pathlib.Path("site")
+site = pathlib.Path(os.getenv("SHOT_DIR","site"))
 
-scene = json.load(open("scene.json"))
+scene = json.load(open(os.getenv("SHOT_CONFIG","scene.json")))
 model = os.getenv("TEST_MODEL") or scene["model"]
 hosts = {"wan":"zerogpu-aoti-wan2-2-fp8da-aoti-faster", "causvid":"ysharma-wan2-1-fast"}
 host = hosts[model]+".hf.space"
@@ -20,7 +20,7 @@ def compare():
     api_name = "/generate-video" if model=="causvid" else "/generate_video"
     schema=call("GET",base+"/info").json()
     params=schema["named_endpoints"][api_name]["parameters"]
-    with open("opening.png","rb") as fp:
+    with open(os.getenv("SHOT_IMAGE","opening.png"),"rb") as fp:
         path=call("POST",base+"/upload",files={"files":("opening.png",fp,"image/png")}).json()[0]
     data=dict(prompt=scene["prompt"],negative_prompt="blurry, static, extra limbs, captions, watermark",
               input_image={"path":path,"orig_name":"opening.png","meta":{"_type":"gradio.FileData"}},

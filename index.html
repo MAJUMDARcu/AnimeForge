@@ -8,10 +8,19 @@ h1{font:bold italic clamp(45px,9vw,112px)/1 Impact,system-ui;letter-spacing:-.06
 video{width:100%;background:#211e30;margin:14px 0;border-radius:10px}small,p{color:#c9bdd0}footer{margin-top:30px;border-top:1px solid #48394d;padding:22px 0} [hidden]{display:none}
 </style>
 <header><b>ANIMEFORGE</b><a href="https://github.com/MAJUMDARcu/AnimeForge">GitHub ↗</a></header>
-<h1>Palm Strike</h1><div id="clips"></div><section><span>Procedural animation · 3 seconds · 24 fps</span><a download href="fight.mp4">Download MP4 ↓</a></section>
+<h1>Palm Strike</h1><div id="film" hidden><section><b>THE DUEL · 38 SEC</b><a href="duel.mp4" download>Download full film ↓</a></section><video muted playsinline controls loop></video><section><small id="takes"></small><a href="storyboard.jpg">View storyboard ↗</a></section></div><div id="clips"></div><section><span>Procedural animation · 3 seconds · 24 fps</span><a download href="fight.mp4">Download MP4 ↓</a></section>
 <video muted controls playsinline loop src="fight.mp4"></video>
 <footer><small id="status">Daily demo build</small><a href="https://github.com/MAJUMDARcu/AnimeForge/actions">Build history</a></footer>
 <script>
+fetch('film.json',{cache:'no-store'}).then(r=>r.json()).then(f=>{
+ if(!f.timeline.length)return
+ const film=document.querySelector('#film')
+ film.hidden=false
+ const v=film.querySelector('video')
+ v.src='duel.mp4'
+ v.autoplay=true
+ document.querySelector('#takes').textContent=f.count+' unique shots · 24 fps'+(f.count<13?' · slow-motion preview':'')
+})
 fetch('status.json',{cache:'no-store'}).then(r=>r.json()).then(s=>{
  document.querySelector('#status').textContent='Daily build '+s.run
  for(const [key,label,file] of [['wan','Wan 2.2','model.mp4'],['causvid','Wan 2.1 · CausVid','causvid.mp4']]){
@@ -27,7 +36,7 @@ fetch('status.json',{cache:'no-store'}).then(r=>r.json()).then(s=>{
    if(status==='previous')box.append('Previous successful render')
    const v=document.createElement('video')
    v.controls=v.loop=v.muted=v.playsInline=true
-   v.autoplay=key==='wan'
+   v.autoplay=false
    v.src=a.href
    box.append(v)
   }else{
