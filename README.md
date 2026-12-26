@@ -16,12 +16,11 @@ Use **Actions → Build and test fight demo → Run workflow** on main for a man
 
 Wan runs by default using the public Space, with no account required when anonymous quota is available. If the Space denies a request, the workflow keeps the procedural demo. Use [Test both video Spaces](https://github.com/MAJUMDARcu/AnimeForge/actions/workflows/check.yml) to test either model or both and inspect separate artifacts without replacing the published demo.
 
-1. For authenticated use, use a personal free Hugging Face account without billing enabled. Create a [minimal token](https://huggingface.co/settings/tokens) for Space inference. Save it only as the [Actions secret HF_TOKEN](https://github.com/MAJUMDARcu/AnimeForge/settings/secrets/actions/new). Never commit the token.
-2. Choose "wan" or "animegen" in scene.json. The prompt and opening.png are public. Only use artwork that can be published and submitted to the selected third-party Space.
-3. Run the workflow. Check the build summary for the comparison result. When available, the second video appears below the procedural demo. The next scheduled build attempts the comparison again. A failed or skipped comparison leaves only the procedural clip on the latest page.
+The daily build calls AnimeGen with HF_TOKEN and Wan independently via its public endpoint. Both use the public opening.png and scene.json prompt. Outputs are animegen.mp4 and model.mp4. A failed model keeps the previous Pages copy when available. Check status.json and the Actions summary for individual results.
 
-The comparison skips accounts unless the profile reports a non-Pro user with canPay false. It calls one public ZeroGPU Space per build and never buys credits or uses a paid inference endpoint. Free quotas, model availability and API schemas can change. Removing the secret restores anonymous Wan requests. Disable the workflow to stop scheduled requests. Do not enable paid billing. Standard public GitHub runners are used, with no paid GPU runner.
+Use a personal free account without billing. Store the token only as the Actions secret HF_TOKEN. AnimeGen requires an explicit non-Pro user profile and skips accounts reporting a payment method. Free profiles can omit canPay. No paid endpoint or purchase flow is used. Disable the workflow to stop scheduled requests.
 
 [Wan 2.2 Fast](https://huggingface.co/spaces/zerogpu-aoti/wan2-2-fp8da-aoti-faster) · [AnimeGen](https://huggingface.co/spaces/aidealab/AnimeGen-I2V) · [ZeroGPU limits](https://huggingface.co/docs/hub/spaces-zerogpu)
 
 The MIT license covers the source code. Model weights and third-party services have separate terms. The opening artwork was AI-generated for this project.
+
