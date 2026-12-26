@@ -1,0 +1,59 @@
+name: Build and test fight demo
+on:
+  push:
+    branches: [main]
+    paths: ['*.py', 'scene.json', 'opening.png', 'index.html', '.github/workflows/demo.yml']
+  workflow_dispatch:
+  schedule:
+    - cron: '17 2 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: demo
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install renderer dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg python3-pil python3-requests
+      - name: Build and test animation
+        run: |
+          mkdir site
+          cp index.html site/
+          /usr/bin/python3 fight.py
+          ffmpeg -v error -i site/fight.mp4 -f null -
+          ffprobe -v error -show_entries stream=width,height,nb_frames,duration site/fight.mp4
+          test "$(ffprobe -v error -select_streams v:0 -show_entries stream=nb_frames -of csv=p=0 site/fight.mp4)" = 72
+      - name: Compare with a free Space if configured
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: /usr/bin/python3 cloud.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AnimeForge
+          path: site
+          retention-days: 7
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
