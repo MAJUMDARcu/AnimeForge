@@ -4,7 +4,7 @@ on:
     inputs:
       model:
         type: choice
-        options: [both, wan, animegen]
+        options: [both, wan, causvid]
         default: both
 permissions:
   contents: read
@@ -17,7 +17,7 @@ jobs:
       max-parallel: 1
       fail-fast: false
       matrix:
-        model: ${{ fromJSON(inputs.model == 'wan' && '["wan"]' || inputs.model == 'animegen' && '["animegen"]' || '["wan","animegen"]') }}
+        model: ${{ fromJSON(inputs.model == 'wan' && '["wan"]' || inputs.model == 'causvid' && '["causvid"]' || '["wan","causvid"]') }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -28,7 +28,6 @@ jobs:
           sudo apt-get install -y -qq ffmpeg python3-requests
       - name: Submit one test and check MP4
         env:
-          HF_TOKEN: ${{ secrets.HF_TOKEN }}
           TEST_MODEL: ${{ matrix.model }}
         run: |
           /usr/bin/python3 cloud.py

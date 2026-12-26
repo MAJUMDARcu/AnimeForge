@@ -14,7 +14,7 @@ video{width:100%;background:#211e30;margin:14px 0;border-radius:10px}small,p{col
 <script>
 fetch('status.json',{cache:'no-store'}).then(r=>r.json()).then(s=>{
  document.querySelector('#status').textContent='Daily build '+s.run
- for(const [key,label,file] of [['wan','Wan 2.2','model.mp4'],['animegen','AnimeGen','animegen.mp4']]){
+ for(const [key,label,file] of [['wan','Wan 2.2','model.mp4'],['causvid','Wan 2.1 · CausVid','causvid.mp4']]){
   const status=s.clips?.[key] ?? (s.model===key?s.status:'Pending')
   const box=document.createElement('div')
   box.innerHTML='<section><h2>'+label+'</h2></section>'

@@ -8,7 +8,7 @@ import requests
 
 site = Path("site")
 origin = "https://majumdarcu.github.io/AnimeForge/"
-token = os.environ.pop("HF_TOKEN", "")
+
 results = {}
 
 def valid(path):
@@ -36,10 +36,8 @@ def restore(path):
 
 status = site / "status.json"
 temp = site / "model.mp4"
-for key, filename in [("animegen","animegen.mp4"),("wan","model.mp4")]:
+for key, filename in [("causvid","causvid.mp4"),("wan","model.mp4")]:
     env = dict(os.environ, TEST_MODEL=key)
-    if key == "animegen":
-        env["HF_TOKEN"] = token
     path = site / filename
     status.unlink(missing_ok=True)
     temp.unlink(missing_ok=True)

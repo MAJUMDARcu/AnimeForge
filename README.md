@@ -16,11 +16,9 @@ Use **Actions → Build and test fight demo → Run workflow** on main for a man
 
 Wan runs by default using the public Space, with no account required when anonymous quota is available. If the Space denies a request, the workflow keeps the procedural demo. Use [Test both video Spaces](https://github.com/MAJUMDARcu/AnimeForge/actions/workflows/check.yml) to test either model or both and inspect separate artifacts without replacing the published demo.
 
-The daily build calls AnimeGen with HF_TOKEN and Wan independently via its public endpoint. Both use the public opening.png and scene.json prompt. Outputs are animegen.mp4 and model.mp4. A failed model keeps the previous Pages copy when available. Check status.json and the Actions summary for individual results.
+The daily build renders Wan 2.1 14B with CausVid (causvid.mp4) and Wan 2.2 (model.mp4) using the same opening.png and scene.json prompt. Both use public ZeroGPU quotas without credentials. Each clip is trimmed to three seconds. When a render fails, the previous published clip is retained if available. See status.json for per-model results.
 
-Use a personal free account without billing. Store the token only as the Actions secret HF_TOKEN. AnimeGen requires an explicit non-Pro user profile and skips accounts reporting a payment method. Free profiles can omit canPay. No paid endpoint or purchase flow is used. Disable the workflow to stop scheduled requests.
-
-[Wan 2.2 Fast](https://huggingface.co/spaces/zerogpu-aoti/wan2-2-fp8da-aoti-faster) · [AnimeGen](https://huggingface.co/spaces/aidealab/AnimeGen-I2V) · [ZeroGPU limits](https://huggingface.co/docs/hub/spaces-zerogpu)
+[Wan 2.2 Fast](https://huggingface.co/spaces/zerogpu-aoti/wan2-2-fp8da-aoti-faster) · [Wan 2.1 CausVid](https://huggingface.co/spaces/ysharma/wan2-1-fast) · [ZeroGPU limits](https://huggingface.co/docs/hub/spaces-zerogpu)
 
 The MIT license covers the source code. Model weights and third-party services have separate terms. The opening artwork was AI-generated for this project.
 
