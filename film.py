@@ -45,9 +45,10 @@ def restore(name,p):
         return usable(p)
     except requests.RequestException: return False
 
-def render(i, source, target):
+def render(i, source, target, engine):
+    print("Rendering", i+1, engine, source, flush=True)
     with open("shot.json","w") as f:
-        json.dump({"prompt":identity+shots[i],"model":"wan"},f)
+        json.dump({"prompt":identity+shots[i],"model":engine},f)
     output=Path(f"take-{i:02}")
     output.mkdir(exist_ok=True)
     clip=output/"model.mp4"
@@ -57,7 +58,10 @@ def render(i, source, target):
     if usable(clip):
         shutil.copyfile(clip,target)
         return True
-    print("No usable shot:",(output/"status.json").read_text(),flush=True)
+    reason=json.loads((output/"status.json").read_text())["status"]
+    print("No usable shot:",reason,flush=True)
+    if any(w in reason.lower() for w in ("quota","limit","429","authentication")):
+        return None
     return False
 
 def assemble(clips):
@@ -102,6 +106,7 @@ for i,action in enumerate(shots):
     p=folder/f"{i:02}.mp4"
     print("Shot",i+1,action,flush=True)
     ready=restore("duel-v1/"+p.name,p)
+    if ready: print("Restored",i+1,flush=True)
     if not ready and i in (1,8):
         example=site/("model.mp4" if i==1 else "causvid.mp4")
         if usable(example):
@@ -114,11 +119,16 @@ for i,action in enumerate(shots):
             ff("-i",clips[-1][1],"-vf","reverse","-frames:v",1,"end.png")
             if ImageStat.Stat(Image.open("end.png").convert("L")).stddev[0]>21:
                 source=Path("end.png")
-        try:
-            ready=render(i,source,p)
-        except (sp.SubprocessError,OSError) as exc:
-            print(type(exc).__name__)
-        blocked=not ready
+        engines=("causvid","wan") if i in (2,3,7,9,10) else ("wan","causvid")
+        for engine in engines:
+            try:
+                ready=render(i,source,p,engine)
+            except (sp.SubprocessError,OSError) as exc:
+                print(type(exc).__name__)
+                ready=False
+            if ready or ready is None:
+                break
+        blocked=ready is None
     if ready:
         digest=hashlib.sha256(p.read_bytes()).digest()
         if digest not in digests:
