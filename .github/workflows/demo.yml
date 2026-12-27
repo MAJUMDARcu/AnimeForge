@@ -51,6 +51,22 @@ jobs:
           fi
           ffmpeg -v error -xerror -i site/wan38.mp4 -map 0 -f null -
           test "$(ffprobe -v error -select_streams v:0 -show_entries stream=nb_frames -of csv=p=0 site/wan38.mp4)" = 2280
+      - name: Preserve the verified Veo film
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=Veo-38&per_page=30" --jq '[.artifacts[] | select(.expired==false and .workflow_run.head_branch=="main" and .workflow_run.head_repository_id==.workflow_run.repository_id)] | first | .workflow_run.id // empty')
+          if [ -n "$id" ]; then
+            gh run download "$id" -n Veo-38 -D veo-result
+            cp veo-result/veo38.mp4 site/veo38.mp4
+            cp veo-result/veo38.jpg site/veo38.jpg
+          else
+            for f in veo38.mp4 veo38.jpg; do
+              curl -fsSL --retry 2 "https://majumdarcu.github.io/AnimeForge/$f" -o "site/$f"
+            done
+          fi
+          ffmpeg -v error -xerror -i site/veo38.mp4 -map 0 -f null -
+          test "$(ffprobe -v error -select_streams v:0 -show_entries stream=nb_frames -of csv=p=0 site/veo38.mp4)" = 2280
       - name: Generate fight variations
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
