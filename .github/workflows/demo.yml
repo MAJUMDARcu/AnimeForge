@@ -32,6 +32,10 @@ jobs:
           ffmpeg -v error -i site/fight.mp4 -f null -
           ffprobe -v error -show_entries stream=width,height,nb_frames,duration site/fight.mp4
           test "$(ffprobe -v error -select_streams v:0 -show_entries stream=nb_frames -of csv=p=0 site/fight.mp4)" = 72
+      - name: Generate fight variations
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: /usr/bin/python3 -u stunt.py
       - name: Build both free Space demos
         run: /usr/bin/python3 publish.py
       - name: Chain shots and validate 38-second film
@@ -39,7 +43,6 @@ jobs:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
         run: |
           /usr/bin/python3 -u film.py
-          /usr/bin/python3 -u stunt.py
       - name: Edit 60 fps master and mix original sound effects
         run: |
           /usr/bin/python3 -u master.py

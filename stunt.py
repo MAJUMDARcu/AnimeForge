@@ -19,7 +19,7 @@ for i,prompt in enumerate(combos):
     else:
         folder=Path("extra"+str(i))
         folder.mkdir(exist_ok=True)
-        for engine in ("causvid","wan"):
+        for engine in ("wan","causvid"):
             if engine in disabled:continue
             print("Trying",engine,i,flush=True)
             cfg={"prompt":"Continuous hand-drawn anime fight at sunset in the ruined arena. Keep the same two adults, red hair orange jacket left and long black ponytail teal robe right. "+prompt+" Preserve their faces and outfits. One continuous shot.","model":engine,"seed":718+i}

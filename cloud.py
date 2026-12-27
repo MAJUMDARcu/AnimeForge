@@ -38,17 +38,22 @@ def compare():
     else:
         data.update(steps=4,height=480,width=832,duration_seconds=3.1)
     body={"data":[data[p["parameter_name"]] for p in params]}
-    endpoint=base+"/call"+api_name
-    job=call("POST",endpoint,json=body).json()["event_id"]
+    import uuid
+    session=uuid.uuid4().hex
+    cfg=call("GET","https://"+host+"/config").json()
+    dep=next(p for p in cfg["dependencies"] if p.get("api_name")==api_name[1:])
+    body.update(fn_index=dep["id"],session_hash=session,event_data=None,trigger_id=None)
+    job=call("POST",base+"/queue/join",json=body).json()["event_id"]
     print("Job accepted by Space")
-    with call("GET",endpoint+"/"+job,stream=True) as res:
-        event=""
+    with call("GET",base+"/queue/data?session_hash="+session,stream=True) as res:
         for line in res.iter_lines(decode_unicode=True):
-            if line.startswith("event:"):
-                event=line[6:].strip()
-            if not line.startswith("data:"):
-                continue
-            if event=="error":
+            if not line.startswith("data:"):continue
+            msg=json.loads(line[5:])
+            if msg.get("event_id",job)!=job:continue
+            if msg.get("msg") not in ("process_completed","unexpected_error","queue_full"):continue
+            result=msg.get("output") or {}
+            if not msg.get("success",False) or result.get("error"):
+                line=json.dumps(msg).lower()
                 # Do not log raw provider errors, which can include secrets.
                 failure=line.lower()
                 if "authenticationerror" in failure:
@@ -58,12 +63,10 @@ def compare():
                 for marker in ("quota", "runs limit", "authentication", "log in", "sign in", "invalid", "timeout"):
                     if marker in line.lower():
                         return "Space error: "+marker
-                for marker in ("cuda","busy","queue","capacity","gpu","exception","expired","connection","null","runtime","rate limit","not enough","unavailable","aborted"):
+                for marker in ("queue_full","zerogpu","cuda","busy","queue","capacity","gpu","exception","expired","connection","runtime","rate limit","not enough","unavailable","aborted","null"):
                     if marker in failure:return "Space failure: "+marker
                 return "Unclassified Space failure"
-            if event!="complete":
-                continue
-            item=json.loads(line[5:])[0]
+            item=result["data"][0]
             url=item.get("video",item)["url"]
             if urlparse(url).scheme!="https" or urlparse(url).netloc!=host:
                 raise ValueError("unexpected origin")
