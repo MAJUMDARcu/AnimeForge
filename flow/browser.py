@@ -29,8 +29,8 @@ def check_account(page):
     print("Project loaded",page.url.startswith("https://flow.google.com/"),flush=True)
     panel=page.get_by_role("button",name="Close account panel",exact=True)
     if not panel.count():
-        account=page.get_by_role("button",name="Account details",exact=True).filter(visible=True)
-        if not account.count():account=page.get_by_role("button",name=re.compile(r"Google Account:",re.I)).filter(visible=True)
+        account=page.get_by_role("button",name=re.compile(r"Google Account:",re.I)).filter(visible=True)
+        if not account.count():account=page.get_by_role("button",name="Account details",exact=True).filter(visible=True)
         account.first.wait_for(timeout=20000)
         print("Account control visible",flush=True)
         account.first.click(timeout=15000)
