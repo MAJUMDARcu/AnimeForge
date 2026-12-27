@@ -1,0 +1,49 @@
+name: Cloud Flow browser
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Authenticate context once, then generate a fresh 38-second film
+        required: true
+        default: login
+        type: choice
+        options:
+          - login
+          - generate
+  push:
+    branches: [main]
+    paths: ['.github/workflows/flow-browser.yml']
+permissions:
+  contents: read
+concurrency:
+  group: flow-browser
+  cancel-in-progress: false
+jobs:
+  browser:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -q requests playwright numpy scipy
+      - name: Run Browserbase session
+        env:
+          BROWSERBASE_API_KEY: ${{ secrets.BROWSERBASE_API_KEY }}
+          BROWSERBASE_CONTEXT_ID: ${{ secrets.BROWSERBASE_CONTEXT_ID }}
+          FLOW_MODE: ${{ inputs.mode || 'login' }}
+          PYTHONPATH: ${{ github.workspace }}
+        run: python -u flow/browser.py
+      - uses: actions/upload-artifact@v4
+        if: inputs.mode == 'generate'
+        with:
+          name: Veo-38
+          path: |
+            flow-result/veo38.mp4
+            flow-result/veo38.jpg
+            flow-result/shot-*.mp4
+          retention-days: 14

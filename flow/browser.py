@@ -1,0 +1,128 @@
+"""Use an encrypted Browserbase context with normal Google sign-in."""
+import os, time, json, subprocess, sys
+import requests
+from playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeout
+from urllib.parse import urlparse
+
+KEY=os.environ["BROWSERBASE_API_KEY"]
+CONTEXT=os.environ["BROWSERBASE_CONTEXT_ID"]
+MODE=os.getenv("FLOW_MODE","login")
+PROJECT="https://flow.google.com/project/b9c0b110-5dee-4a95-8338-96d01c86ad20"
+PROMPTS=[
+    "A fast boxing jab-cross, wrist parry and palm counter. She slides backwards.",
+    "A low spinning sweep, evasive vault and high roundhouse kick blocked by a forearm.",
+    "Aerial clash above broken pillars, jumping knee and midair guard, then distinct landings.",
+    "Three cyan lightning projectiles, zigzag dodge, low slide and fiery deflection.",
+    "A fiery uppercut hits a cyan energy barrier; explosive shockwave, separate landings and sunset dust.",
+]
+def open_session():
+    response=requests.post("https://api.browserbase.com/v1/sessions",headers={"X-BB-API-Key":KEY},json={"timeout":840,"browserSettings":{"context":{"id":CONTEXT,"persist":True},"recordSession":False,"logSession":False,"solveCaptchas":False}},timeout=45)
+    if not response.ok:
+        raise RuntimeError(f"Browserbase session creation failed (HTTP {response.status_code})")
+    session=response.json()
+    print(f"Browserbase session: https://www.browserbase.com/sessions/{session['id']}",flush=True)
+    return session
+def exact(page,role,name):
+    return page.get_by_role(role,name=name,exact=True)
+def check_account(page):
+    # Flow's project page exposes the active account and the available credits.
+    exact(page,"button","Account details").click(timeout=15000)
+    text=page.locator("body").inner_text()
+    if "dipanmajumdar2005@gmail.com" not in text:
+        raise RuntimeError("Intended Flow account is not authenticated")
+    import re
+    matches=re.findall(r"([\d,]+)\s+Google Flow credits",text)
+    if not matches:
+        # Accessible link name is an alternative to rendered text.
+        links=page.get_by_role("link",name=re.compile("Google Flow credits"))
+        matches=re.findall(r"([\d,]+)\s+Google Flow credits",links.first.get_attribute("aria-label") or "") if links.count() else []
+    exact(page,"button","Close account panel").click(timeout=10000)
+    if not matches or int(matches[0].replace(",",""))<50:
+        raise RuntimeError("Could not verify at least 50 included Flow credits")
+    print("Verified intended Google account and sufficient Flow credits",flush=True)
+def choose_reference(page):
+    exact(page,"button","Start").click(timeout=15000)
+    page.get_by_text("Martial artists fighting in arena",exact=True).last.click(timeout=15000)
+def generate(page):
+    page.goto(PROJECT,wait_until="domcontentloaded",timeout=45000)
+    check_account(page)
+    # Existing project contains the shared portrait and uses Frames, Veo Lite, 720p, x1.
+    exact(page,"button","Settings trigger").click(timeout=15000)
+    page.get_by_role("radio",name="Video",exact=True).click()
+    page.get_by_role("radio",name="Frames",exact=True).click()
+    page.get_by_role("radio",name="x1",exact=True).click()
+    page.get_by_role("button",name="Select model family").click()
+    page.get_by_text("Veo 3.1 - Lite",exact=True).last.click()
+    # Refuse any generation if the UI does not show the known 10-credit cost.
+    page.get_by_role("link",name="10 credits",exact=True).wait_for(timeout=10000)
+    exact(page,"button","Settings trigger").click()
+    run_id=os.environ["GITHUB_RUN_ID"]
+    for index,prompt in enumerate(PROMPTS,1):
+        choose_reference(page)
+        field=page.get_by_role("textbox",name="What do you want to create?")
+        field.fill(f"AnimeForge run {run_id} shot {index}. Exact same two adult anime fighters and costumes from reference. {prompt} Rapid precise action, cinematic hand-drawn cel animation, 16:9, original sound effects only, no music or dialogue.")
+        exact(page,"button","Start generation").click(timeout=15000)
+        print(f"Submitted shot {index}",flush=True)
+    # A completed tile must be identified by its submitted prompt before export.
+    # Flow may replace the prompt with its generated title; use editor history for identity.
+    root=page.get_by_role("img",name="Generated video thumbnail")
+    deadline=time.monotonic()+300
+    while time.monotonic()<deadline:
+        if root.count()>=10:break
+        time.sleep(5)
+    else:raise RuntimeError("Five fresh video tiles did not complete")
+    urls=[]
+    for index in range(1,6):
+        # Newest first in Flow's default sort. Confirm actual prompt in editor.
+        page.get_by_role("img",name="Generated video thumbnail").nth(5-index).click(timeout=15000)
+        page.get_by_text(f"AnimeForge run {run_id} shot {index}.",exact=False).wait_for(timeout=20000)
+        page.get_by_role("button",name="More options",exact=True).click()
+        page.get_by_text("Share media",exact=True).click()
+        switch=page.get_by_role("switch",name="Include inputs")
+        if switch.get_attribute("aria-checked")=="true":switch.click()
+        page.context.grant_permissions(["clipboard-read","clipboard-write"],origin="https://flow.google.com")
+        exact(page,"button","Copy link").click()
+        page.get_by_role("dialog",name="Share").wait_for(state="hidden",timeout=30000)
+        share=page.evaluate("navigator.clipboard.readText()")
+        if not share.startswith("https://flow.google.com/shared/video/"):raise RuntimeError("Flow share export unavailable")
+        public=page.context.new_page()
+        public.goto(share,wait_until="domcontentloaded",timeout=30000)
+        public.locator("video").wait_for(state="attached",timeout=30000)
+        public.wait_for_function("document.querySelector('video')?.currentSrc?.startsWith('https://flow-content.google/')",timeout=30000)
+        url=public.locator("video").evaluate("(v)=>v.currentSrc")
+        if urlparse(url).hostname!="flow-content.google" or url in urls:raise RuntimeError("Invalid or duplicate Flow export")
+        urls.append(url)
+        public.close()
+        exact(page,"button","Back button to go to previous page").click()
+    env=dict(os.environ,FLOW_CLIP_URLS=json.dumps(urls))
+    subprocess.run([sys.executable,"-u","flow/assemble.py"],env=env,check=True)
+def main():
+    session=open_session()
+    with sync_playwright() as p:
+        try:
+            browser=p.chromium.connect_over_cdp(session["connectUrl"])
+            page=browser.contexts[0].pages[0]
+            if MODE=="login":
+                page.goto("https://flow.google.com/",wait_until="domcontentloaded",timeout=45000)
+                print("Complete Google sign-in in the authenticated Browserbase Live View. This session has a 12 minute login window.",flush=True)
+                deadline=time.monotonic()+720
+                while time.monotonic()<deadline:
+                    if page.url.startswith("https://flow.google.com/"):
+                        try:
+                            page.goto(PROJECT,wait_until="domcontentloaded",timeout=15000)
+                            check_account(page)
+                            print("Login verified. Closing session to persist the context.",flush=True)
+                            break
+                        except (RuntimeError,PlaywrightTimeout):
+                            pass
+                    time.sleep(10)
+                else:raise RuntimeError("Cloud Google login has not been completed")
+            elif MODE=="generate":
+                generate(page)
+            else:raise RuntimeError("Unknown workflow mode")
+            browser.close()
+        except Exception as exc:
+            # CDP exceptions can contain signed connection URLs. Do not print them.
+            print("Browser operation stopped:",type(exc).__name__,flush=True)
+            raise RuntimeError("Cloud browser test did not finish. Check Browserbase dashboard.") from None
+if __name__=="__main__":main()
