@@ -1,0 +1,48 @@
+name: AnimeForge Kaggle GPU
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '43 3 * * 6'
+  push:
+    branches: [main]
+    paths: ['kaggle/**', '.github/workflows/kaggle.yml']
+permissions:
+  contents: read
+concurrency:
+  group: kaggle-animeforge
+  cancel-in-progress: false
+jobs:
+  render:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install Kaggle CLI and media tools
+        run: |
+          python -m pip install -q kaggle
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+      - name: Test the job package and stale output rejection
+        run: python kaggle/submit.py --test
+      - name: Submit private GPU render and verify returned movie
+        id: gpu
+        env:
+          KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: python -u kaggle/submit.py
+      - uses: actions/upload-artifact@v4
+        if: steps.gpu.outputs.verified == 'yes'
+        with:
+          name: AnimeForge-Kaggle-${{ github.run_id }}
+          path: |
+            result/AnimeForge38.mp4
+            result/review.jpg
+            result/render.json
+          if-no-files-found: error
+          retention-days: 14
