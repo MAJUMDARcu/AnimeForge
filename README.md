@@ -1,5 +1,11 @@
 # AnimeForge
 
+[Open the T4 edition in Colab](https://colab.research.google.com/github/MAJUMDARcu/AnimeForge/blob/main/colab/AnimeForge.ipynb)
+
+Run all cells in a free hosted GPU session. The notebook retrieves pinned code and the reference image from GitHub, samples the Pages archive for poses, runs LTX-Video and checks a 38-second edit. It embeds the film in the notebook. Save a copy with outputs in Drive to keep it. No tokens are required. Free sessions can disconnect. The scheduled GitHub Pages build runs separately and does not start Colab or read your Drive.
+
+The T4 cut combines 14 generated clips with eight archive shots. The edit uses each source once. New renders can differ in motion, identity and composition. The automated checks cannot evaluate choreography.
+
 [Watch Palm Strike](https://majumdarcu.github.io/AnimeForge/) · [Build history and MP4 artifacts](https://github.com/MAJUMDARcu/AnimeForge/actions/workflows/demo.yml)
 
 [Watch the 60 fps sound edit](https://majumdarcu.github.io/AnimeForge/duel60.mp4) · [23-shot gallery](https://majumdarcu.github.io/AnimeForge/edit60.jpg)
