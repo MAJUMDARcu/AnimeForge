@@ -5,8 +5,9 @@ from urllib.parse import urlparse
 def run(*args):
     sp.run(args,check=True)
 
-sources=json.loads(os.environ.pop('FLOW_CLIP_URLS'))
-assert len(sources)==5 and len(set(sources))==5
+local_shots=os.environ.pop('FLOW_LOCAL_SHOTS', '')=='1'
+sources=json.loads(os.environ.pop('FLOW_CLIP_URLS','[]'))
+if not local_shots:assert len(sources)==5 and len(set(sources))==5
 ends=json.loads(os.environ.pop('FLOW_SHOT_ENDS','[8,8,8,8,8]'))
 assert len(ends)==5 and all(7.5<=end<=8 for end in ends)
 root=Path('flow-result')
@@ -20,16 +21,21 @@ def frame(path,timestamp):
     raw=sp.check_output(["ffmpeg","-v","error","-ss",f"{timestamp:.4f}","-i",str(path),"-frames:v","1","-vf","scale=256:144","-f","rawvideo","-pix_fmt","rgb24","-"])
     return np.frombuffer(raw,dtype=np.uint8).astype(np.float32)/255
 
-for i,url in enumerate(sources):
-    assert urlparse(url).scheme=='https' and urlparse(url).hostname=='flow-content.google'
-    path=root/f'shot-{i+1}.mp4'
-    try:
-        with urllib.request.urlopen(url,timeout=60) as response:
-            content=response.read(100_000_001)
+for i in range(5):
+    path=root/f"shot-{i+1}.mp4"
+    if local_shots:
+        content=path.read_bytes()
         assert 10000<len(content)<100_000_001
-        path.write_bytes(content)
-    except Exception:
-        raise RuntimeError(f'Could not retrieve Flow shot {i+1}') from None
+    else:
+        url=sources[i]
+        assert urlparse(url).scheme=='https' and urlparse(url).hostname=='flow-content.google'
+        try:
+            with urllib.request.urlopen(url,timeout=60) as response:
+                content=response.read(100_000_001)
+            assert 10000<len(content)<100_000_001
+            path.write_bytes(content)
+        except Exception:
+            raise RuntimeError(f'Could not retrieve Flow shot {i+1}') from None
     digest=hashlib.sha256(content).hexdigest()
     assert digest not in hashes
     hashes.add(digest)

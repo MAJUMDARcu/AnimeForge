@@ -39,7 +39,7 @@ jobs:
         with:
           python-version: '3.11'
       - run: |
-          python -m pip install -q requests playwright numpy scipy
+          python -m pip install -q requests playwright numpy scipy "browserbase>=1.26.0"
           sudo apt-get update -qq
           sudo apt-get install -y -qq ffmpeg
       - name: Run Browserbase session

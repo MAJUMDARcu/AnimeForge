@@ -1,6 +1,8 @@
 """Use an encrypted Browserbase context with normal Google sign-in."""
 import os, time, json, subprocess, sys, re
 import requests
+from pathlib import Path
+from browserbase import Browserbase
 from playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeout
 from urllib.parse import urlparse
 
@@ -70,35 +72,26 @@ def choose_reference(page, title):
     page.get_by_role("heading",name="Select a frame image").wait_for(state="hidden",timeout=15000)
     print("Reference selected and applied",flush=True)
 
-def export_shot(page, urls, index):
-    direct_share=exact(page,"button","Share").filter(visible=True)
-    if direct_share.count():
-        direct_share.first.click(timeout=15000)
-    else:
-        exact(page,"button","More options").click()
-        page.get_by_text("Share media",exact=True).click()
-    print(f"Opened export for shot {index}",flush=True)
-    switch=page.get_by_role("switch",name="Include inputs")
-    if switch.get_attribute("aria-checked")=="true":switch.click()
-    page.context.grant_permissions(["clipboard-read","clipboard-write"],origin="https://flow.google.com")
-    exact(page,"button","Copy link").click()
-    print(f"Requested share link for shot {index}",flush=True)
-    page.get_by_text("Share link copied",exact=True).wait_for(timeout=45000)
-    share=page.evaluate("navigator.clipboard.readText()")
-    print(f"Share confirmation received for shot {index}",flush=True)
-    close=exact(page,"button","Close share dialog")
-    if close.count():close.click()
-    if not share.startswith("https://flow.google.com/shared/video/"):raise RuntimeError("Flow share export unavailable")
-    public=page.context.new_page()
-    public.goto(share,wait_until="domcontentloaded",timeout=45000)
-    print(f"Loaded share page for shot {index}",flush=True)
-    public.locator("video").wait_for(state="attached",timeout=30000)
-    public.wait_for_function("document.querySelector('video')?.currentSrc?.startsWith('https://flow-content.google/')",timeout=30000)
-    url=public.locator("video").evaluate("(v)=>v.currentSrc")
-    if urlparse(url).hostname!="flow-content.google" or url in urls:raise RuntimeError("Invalid or duplicate Flow export")
-    urls.append(url)
-    public.close()
-    print(f"Collected fresh export for shot {index}",flush=True)
+def export_shot(page, bb, session_id, seen, index):
+    exact(page,"button","Download media").click(timeout=15000)
+    page.get_by_role("menuitem",name="720p Original size",exact=True).click(timeout=15000)
+    print(f"Requested original download for shot {index}",flush=True)
+    deadline=time.monotonic()+60
+    while time.monotonic()<deadline:
+        downloads=bb.downloads.list(session_id=session_id).downloads
+        fresh=[d for d in downloads if d.id not in seen and d.size>10000]
+        if fresh:
+            if len(fresh)!=1:raise RuntimeError("Ambiguous original download")
+            download=fresh[0]
+            root=Path("flow-result")
+            root.mkdir(exist_ok=True)
+            target=root/f"shot-{index}.mp4"
+            bb.downloads.download(download.id).write_to_file(str(target))
+            seen.add(download.id)
+            print(f"Collected fresh original shot {index}: {target.stat().st_size} bytes",flush=True)
+            return
+        time.sleep(2)
+    raise RuntimeError(f"Original download for shot {index} did not arrive")
 
 def save_end_frame(page, index):
     video=page.locator("video").filter(visible=True).first
@@ -112,6 +105,7 @@ def save_end_frame(page, index):
     page.wait_for_function("document.querySelector('video')?.currentTime > 7.5 && document.querySelector('video')?.currentTime < 8",timeout=12000)
     page.wait_for_function("!document.querySelector('video')?.seeking",timeout=12000)
     timestamp=video.evaluate("(v)=>v.currentTime")
+    video.hover(timeout=10000)
     save=exact(page,"button","Save frame")
     save.wait_for(state="visible",timeout=15000)
     save.click(timeout=15000)
@@ -119,14 +113,14 @@ def save_end_frame(page, index):
     # Newest assets are at the front of the editor strip.
     saved=page.get_by_role("button",name=re.compile("^Saved frame from ")).first
     saved.wait_for(timeout=15000)
-    title=saved.locator("img").get_attribute("alt")
+    title=saved.get_attribute("aria-label") or saved.locator("img").get_attribute("alt")
     if not title or not title.startswith("Saved frame from "):
         title=saved.get_attribute("aria-label") or saved.inner_text()
     if not title.startswith("Saved frame from "):raise RuntimeError("Saved continuation frame title missing")
     print(f"Saved closing frame for shot {index} at {timestamp:.3f}s",flush=True)
     return title,timestamp
 
-def generate(page):
+def generate(page,bb,session_id):
     page.goto(PROJECT,wait_until="domcontentloaded",timeout=45000)
     agent_settings=page.get_by_role("button",name="Agent settings",exact=True)
     if agent_settings.count():
@@ -150,7 +144,7 @@ def generate(page):
     resume_count=int(os.getenv("FLOW_RESUME_COUNT","0"))
     if resume_count not in range(5) or (resume_count and not os.getenv("FLOW_RESUME_ID")):
         raise RuntimeError("Invalid continuation recovery settings")
-    urls=[]
+    seen=set()
     ends=[]
     reference="Martial artists fighting in arena"
     for index,prompt in enumerate(PROMPTS,1):
@@ -173,7 +167,7 @@ def generate(page):
         page.get_by_text(f"AnimeForge run {run_id} shot {index}.",exact=False).first.wait_for(timeout=20000)
         print(f"Verified completed shot {index}",flush=True)
         # Export before saving the closing frame, as asset creation changes the project order.
-        export_shot(page,urls,index)
+        export_shot(page,bb,session_id,seen,index)
         if index<5:
             reference,timestamp=save_end_frame(page,index)
             ends.append(timestamp)
@@ -181,7 +175,7 @@ def generate(page):
             ends.append(8.0)
         exact(page,"button","Back button to go to previous page").click()
         page.get_by_role("textbox",name="What do you want to create?").wait_for(timeout=15000)
-    return urls,ends
+    return ends
 
 def main():
     session=open_session()
@@ -206,7 +200,9 @@ def main():
                     time.sleep(10)
                 else:raise RuntimeError("Cloud Google login has not been completed")
             elif MODE=="generate":
-                result=generate(page)
+                cdp=browser.new_browser_cdp_session()
+                cdp.send("Browser.setDownloadBehavior",{"behavior":"allow","downloadPath":"downloads","eventsEnabled":True})
+                result=generate(page,Browserbase(api_key=KEY),session["id"])
             else:raise RuntimeError("Unknown workflow mode")
             browser.close()
         except Exception as exc:
@@ -223,7 +219,6 @@ def main():
                     except Exception:pass
             raise RuntimeError("Cloud browser test did not finish. Check Browserbase dashboard.") from None
     if result:
-        urls,ends=result
-        env=dict(os.environ,FLOW_CLIP_URLS=json.dumps(urls),FLOW_SHOT_ENDS=json.dumps(ends))
+        env=dict(os.environ,FLOW_LOCAL_SHOTS="1",FLOW_SHOT_ENDS=json.dumps(result))
         subprocess.run([sys.executable,"-u","flow/assemble.py"],env=env,check=True)
 if __name__=="__main__":main()
