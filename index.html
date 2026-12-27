@@ -8,7 +8,7 @@ h1{font:bold italic clamp(45px,9vw,112px)/1 Impact,system-ui;letter-spacing:-.06
 video{width:100%;background:#211e30;margin:14px 0;border-radius:10px}small,p{color:#c9bdd0}footer{margin-top:30px;border-top:1px solid #48394d;padding:22px 0} [hidden]{display:none}
 </style>
 <header><b>ANIMEFORGE</b><a href="https://github.com/MAJUMDARcu/AnimeForge">GitHub ↗</a></header>
-<h1>Palm Strike</h1><div id="film" hidden><section><b>ARC · 38 SEC · 60 FPS</b><a href="duel60.mp4?v=arc" download>Download full film ↓</a></section><video poster="opening.jpg" preload="metadata" playsinline controls></video><section><small id="takes"></small><a href="combo.mp4">12s combo ↗</a><a href="edit60.jpg?v=arc">Shot gallery ↗</a><a href="duel.mp4">Original silent cut</a></section></div><div id="clips"></div><section><span>Procedural animation · 3 seconds · 24 fps</span><a download href="fight.mp4">Download MP4 ↓</a></section>
+<h1>Palm Strike</h1><div id="film" hidden><section><b>WAN · 38 SEC · 60 FPS</b><a href="wan38.mp4" download>Download full film ↓</a></section><video poster="opening.jpg" preload="metadata" playsinline controls></video><section><small id="takes"></small><a href="wan-counter.mp4">New 5s take ↗</a><a href="wan38.jpg">Shot gallery ↗</a><a href="duel60.mp4">Arc cut</a></section></div><div id="clips"></div><section><span>Procedural animation · 3 seconds · 24 fps</span><a download href="fight.mp4">Download MP4 ↓</a></section>
 <video muted controls playsinline loop src="fight.mp4"></video>
 <footer><small id="status">Daily demo build</small><a href="https://github.com/MAJUMDARcu/AnimeForge/actions">Build history</a></footer>
 <script>
@@ -25,7 +25,7 @@ fetch('film.json',{cache:'no-store'}).then(r=>r.json()).then(f=>{
  const film=document.querySelector('#film')
  film.hidden=false
  const v=film.querySelector('video')
- v.src='duel60.mp4?v=arc'
+ v.src='wan38.mp4'
  v.autoplay=false
  document.querySelector('#takes').textContent='Stereo sound effects · 23 shots · Play with sound'
 })

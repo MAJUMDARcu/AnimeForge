@@ -1,14 +1,14 @@
 name: Free Wan fight
 on:
   workflow_dispatch:
-  push:
-    paths: ['providers/mh.py','.github/workflows/wan.yml']
-    branches: [main]
+  schedule:
+    - cron: '37 0 * * 6'
 permissions:
   contents: read
 concurrency: free-wan
 jobs:
   fight:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -21,16 +21,19 @@ jobs:
           sudo apt-get install -y -qq ffmpeg python3-opencv python3-scipy python3-pil python3-requests
           mkdir site
       - name: Request one free Wan action
+        id: wan
         env:
           MAGIC_HOUR_API_KEY: ${{ secrets.MAGIC_HOUR_API_KEY }}
         run: /usr/bin/python3 -u providers/mh.py
       - name: Edit full film and decode audio and video
+        if: steps.wan.outputs.ready == 'yes'
         run: |
           mkdir -p site/duel-v1
           for i in $(seq -w 0 12); do curl -fsSL --retry 3 "https://majumdarcu.github.io/AnimeForge/duel-v1/$i.mp4" -o "site/duel-v1/$i.mp4"; done
           /usr/bin/python3 -u master.py
           ffmpeg -v error -xerror -i site/duel60.mp4 -map 0 -f null -
       - uses: actions/upload-artifact@v4
+        if: steps.wan.outputs.ready == 'yes'
         with:
           name: Wan-38
           path: |

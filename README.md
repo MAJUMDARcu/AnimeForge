@@ -1,5 +1,9 @@
 # AnimeForge
 
+[Wan edition](https://majumdarcu.github.io/AnimeForge/wan38.mp4) · [Free Wan fight runs](https://github.com/MAJUMDARcu/AnimeForge/actions/workflows/wan.yml)
+
+The Wan workflow uses the MAGIC_HOUR_API_KEY secret to render one 5-second 480p action with Wan 2.2. Three seconds enter the existing 38-second fight at 15.6 seconds. Free results carry a watermark. Saturday runs at 00:37 UTC skip generation below 300 credits. Manual runs require sufficient balance. Requests are capped at 150 credits with a free account, no subscription and auto reload disabled. The daily Pages build picks up the latest verified artifact. GPU capacity and credit refresh are not guaranteed.
+
 [Open the T4 edition in Colab](https://colab.research.google.com/github/MAJUMDARcu/AnimeForge/blob/main/colab/AnimeForge.ipynb)
 
 Run all cells in a free hosted GPU session. The notebook retrieves pinned code and the reference image from GitHub, samples the Pages archive for poses, runs LTX-Video and checks a 38-second edit. It embeds the film in the notebook. Save a copy with outputs in Drive to keep it. No tokens are required. Free sessions can disconnect. The scheduled GitHub Pages build runs separately and does not start Colab or read your Drive.

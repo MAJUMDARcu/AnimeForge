@@ -8,6 +8,7 @@ on:
     - cron: '17 2 * * *'
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: demo
   cancel-in-progress: false
@@ -32,9 +33,24 @@ jobs:
           ffmpeg -v error -i site/fight.mp4 -f null -
           ffprobe -v error -show_entries stream=width,height,nb_frames,duration site/fight.mp4
           test "$(ffprobe -v error -select_streams v:0 -show_entries stream=nb_frames -of csv=p=0 site/fight.mp4)" = 72
-      - name: Generate AI Horde lightning texture
-        continue-on-error: true
-        run: /usr/bin/python3 -u providers/horde.py
+      - name: Preserve the latest verified Wan edition
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=Wan-38&per_page=30" --jq '[.artifacts[] | select(.expired==false and .workflow_run.head_branch=="main" and .workflow_run.head_repository_id==.workflow_run.repository_id)] | first | .workflow_run.id // empty')
+
+          if [ -n "$id" ]; then
+            gh run download "$id" -n Wan-38 -D wan-result
+            cp wan-result/site/duel60.mp4 site/wan38.mp4
+            cp wan-result/wan.mp4 site/wan-counter.mp4
+            cp wan-result/site/edit60.jpg site/wan38.jpg
+          else
+            for f in wan38.mp4 wan-counter.mp4 wan38.jpg; do
+              curl -fsSL --retry 2 "https://majumdarcu.github.io/AnimeForge/$f" -o "site/$f"
+            done
+          fi
+          ffmpeg -v error -xerror -i site/wan38.mp4 -map 0 -f null -
+          test "$(ffprobe -v error -select_streams v:0 -show_entries stream=nb_frames -of csv=p=0 site/wan38.mp4)" = 2280
       - name: Generate fight variations
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
