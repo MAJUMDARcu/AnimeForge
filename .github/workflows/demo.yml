@@ -4,6 +4,9 @@ on:
     branches: [main]
     paths: ['*.py', 'providers/horde.py', 'scene.json', 'opening.png', 'index.html', '.github/workflows/demo.yml']
   workflow_dispatch:
+  workflow_run:
+    workflows: ['Cloud Flow browser']
+    types: [completed]
   schedule:
     - cron: '17 2 * * *'
 permissions:
@@ -14,7 +17,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:

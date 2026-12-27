@@ -89,6 +89,12 @@ def generate(page):
     baseline=page.get_by_role("img",name="Generated video thumbnail").count()
     for index in range(start_index,6):
         prompt=PROMPTS[index-1]
+        # Flow limits concurrent generations. Wait for the first four before the fifth.
+        if index==5 and start_index==1:
+            deadline=time.monotonic()+240
+            while page.get_by_role("img",name="Generated video thumbnail").count()<baseline+4:
+                if time.monotonic()>deadline:raise RuntimeError("First four shots did not finish")
+                time.sleep(5)
         choose_reference(page)
         field=page.get_by_role("textbox",name="What do you want to create?")
         field.fill(f"AnimeForge run {run_id} shot {index}. Exact same two adult anime fighters and costumes from reference. {prompt} Rapid precise action, cinematic hand-drawn cel animation, 16:9, original sound effects only, no music or dialogue.")
