@@ -2,13 +2,13 @@
 
 [Watch Palm Strike](https://majumdarcu.github.io/AnimeForge/) · [Build history and MP4 artifacts](https://github.com/MAJUMDARcu/AnimeForge/actions/workflows/demo.yml)
 
-[Watch the 60 fps sound edit](https://majumdarcu.github.io/AnimeForge/duel60.mp4) · [42-shot gallery](https://majumdarcu.github.io/AnimeForge/edit60.jpg)
+[Watch the 60 fps sound edit](https://majumdarcu.github.io/AnimeForge/duel60.mp4) · [23-shot gallery](https://majumdarcu.github.io/AnimeForge/edit60.jpg)
 
 [12-second combo reel](https://majumdarcu.github.io/AnimeForge/combo.mp4)
 
-## Rush cut
+## Arc cut
 
-The featured 38-second film recuts 13 existing takes into 42 shots. Some techniques recur in different crops. Each cut can specify a source contact time and a target time in seconds. The editor accelerates into contact, pauses briefly, then releases into the follow-through. Drawn energy volleys, sparks and stereo impacts share the same timeline. The short reel combines three excerpts and the build checks for 720 frames. The camera keys, source ranges and hit times live in master.py. OpenCV estimates motion separately inside each shot and uses a single warped contour when two interpolated contours disagree. The 60 fps file contains interpolated frames. Fast limbs can still distort, and the source takes have some changes in hair, hands and clothing.
+The featured 38-second film uses 23 shots. The renderer checks for overlapping source ranges and very similar takes. A generated energy clash fills the 15.6–18.77s slot until the first new AI take passes automated checks. Each cut can specify a source contact time and a target time in seconds. The editor accelerates into contact, pauses briefly, then releases into the follow-through. Drawn energy volleys, sparks and stereo impacts share the same timeline. The short reel combines three excerpts and the build checks for 720 frames. The camera keys, source ranges and hit times live in master.py. OpenCV estimates motion separately inside each shot and uses a single warped contour when two interpolated contours disagree. The 60 fps file contains interpolated frames. Fast limbs can still distort, and the source takes have some changes in hair, hands and clothing.
 
 foley.py synthesizes stereo air movement, footfalls, impacts, stone debris and energy effects from noise and transient oscillators. There is no music. The cloud build muxes 48 kHz AAC with H.264, checks for 2,280 frames and 38 seconds on both streams, then decodes both streams before publishing. The existing silent edit remains available.
 
@@ -34,7 +34,7 @@ GitHub Actions builds the software demo on main after relevant changes, on manua
 
 Use **Actions → Build and test fight demo → Run workflow** on main for a manual test. Disable the workflow from that same page to stop scheduled builds. No laptop, Codespace or Codex subscription is required at runtime. This workflow builds the project’s own demo, not a hosted user rendering service.
 
-An optional manual demo build also tries to generate four experimental fight takes with Wan. Review stunts.jpg for usable movement before editing them into master.py. An empty row means there is no take. Scheduled builds reuse saved footage for the Rush cut.
+Scheduled and manual builds try four Wan or CausVid variations, prioritizing missing actions before routine demos. A reported free quota limit stops variation requests until a later run. The first frame is compared to opening.png and clips are checked for motion and near duplicates. These tests cannot confirm anatomy, identity throughout, or whether an action follows the prompt. Accepted takes are linked on the homepage and sampled in stunts.jpg. See [variation status](https://majumdarcu.github.io/AnimeForge/variations.json). Push builds only restore cached variations.
 
 ## Optional AI comparison
 
