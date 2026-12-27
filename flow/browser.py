@@ -52,7 +52,7 @@ def check_account(page):
     else:
         print("Account panel check: intended email visible",expected.lower() in text.lower(),"credit label visible",bool(matches),flush=True)
         raise RuntimeError("Could not verify intended account and Flow credits")
-    if int(matches[0].replace(",",""))<50:
+    if int(matches[0].replace(",",""))<10*(5-int(os.getenv("FLOW_RESUME_COUNT","0"))):
         raise RuntimeError("Insufficient included Flow credits")
     close=page.get_by_role("button",name=re.compile("Close account panel|^Close$",re.I))
     if close.count():close.first.click(timeout=10000)
@@ -77,15 +77,21 @@ def export_shot(page, urls, index):
     else:
         exact(page,"button","More options").click()
         page.get_by_text("Share media",exact=True).click()
+    print(f"Opened export for shot {index}",flush=True)
     switch=page.get_by_role("switch",name="Include inputs")
     if switch.get_attribute("aria-checked")=="true":switch.click()
     page.context.grant_permissions(["clipboard-read","clipboard-write"],origin="https://flow.google.com")
     exact(page,"button","Copy link").click()
-    exact(page,"button","Copy link").wait_for(state="hidden",timeout=30000)
+    print(f"Requested share link for shot {index}",flush=True)
+    page.get_by_text("Share link copied",exact=True).wait_for(timeout=45000)
     share=page.evaluate("navigator.clipboard.readText()")
+    print(f"Share confirmation received for shot {index}",flush=True)
+    close=exact(page,"button","Close share dialog")
+    if close.count():close.click()
     if not share.startswith("https://flow.google.com/shared/video/"):raise RuntimeError("Flow share export unavailable")
     public=page.context.new_page()
-    public.goto(share,wait_until="domcontentloaded",timeout=30000)
+    public.goto(share,wait_until="domcontentloaded",timeout=45000)
+    print(f"Loaded share page for shot {index}",flush=True)
     public.locator("video").wait_for(state="attached",timeout=30000)
     public.wait_for_function("document.querySelector('video')?.currentSrc?.startsWith('https://flow-content.google/')",timeout=30000)
     url=public.locator("video").evaluate("(v)=>v.currentSrc")
@@ -140,23 +146,30 @@ def generate(page):
     page.get_by_role("link",name="10 credits",exact=True).wait_for(timeout=10000)
     exact(page,"button","Settings trigger").click()
     print("Verified Veo Lite 10-credit setting",flush=True)
-    run_id=os.environ["GITHUB_RUN_ID"]
+    run_id=os.getenv("FLOW_RESUME_ID") or os.environ["GITHUB_RUN_ID"]
+    resume_count=int(os.getenv("FLOW_RESUME_COUNT","0"))
+    if resume_count not in range(5) or (resume_count and not os.getenv("FLOW_RESUME_ID")):
+        raise RuntimeError("Invalid continuation recovery settings")
     urls=[]
     ends=[]
     reference="Martial artists fighting in arena"
     for index,prompt in enumerate(PROMPTS,1):
         tiles=page.get_by_role("img",name="Generated video thumbnail")
-        baseline=tiles.count()
-        choose_reference(page,reference)
-        field=page.get_by_role("textbox",name="What do you want to create?")
-        field.fill(f"AnimeForge run {run_id} shot {index}. Same two original adult fighters, red-haired woman in orange and black, dark-haired man in teal, same arena, preserve screen direction, exact costumes and faces. {prompt} Start moving immediately from the exact reference pose, carry momentum forward, very fast continuous sakuga martial arts, sharp impact frames, speed lines and agile camera tracking. No idle stance, no repeated moves, no slow motion, no fade, no scene reset, no cuts within shot. 16:9 original battle sound effects only, no music or dialogue.")
-        exact(page,"button","Start generation").click(timeout=15000)
-        print(f"Submitted chained shot {index}",flush=True)
-        deadline=time.monotonic()+210
-        while tiles.count()<=baseline:
-            if time.monotonic()>deadline:raise RuntimeError(f"Shot {index} did not finish")
-            time.sleep(4)
-        tiles.first.click(timeout=15000)
+        if index<=resume_count:
+            tiles.nth(resume_count-index).click(timeout=15000)
+            print(f"Recovering existing shot {index}",flush=True)
+        else:
+            baseline=tiles.count()
+            choose_reference(page,reference)
+            field=page.get_by_role("textbox",name="What do you want to create?")
+            field.fill(f"AnimeForge run {run_id} shot {index}. Same two original adult fighters, red-haired woman in orange and black, dark-haired man in teal, same arena, preserve screen direction, exact costumes and faces. {prompt} Start moving immediately from the exact reference pose, carry momentum forward, very fast continuous sakuga martial arts, sharp impact frames, speed lines and agile camera tracking. No idle stance, no repeated moves, no slow motion, no fade, no scene reset, no cuts within shot. 16:9 original battle sound effects only, no music or dialogue.")
+            exact(page,"button","Start generation").click(timeout=15000)
+            print(f"Submitted chained shot {index}",flush=True)
+            deadline=time.monotonic()+210
+            while tiles.count()<=baseline:
+                if time.monotonic()>deadline:raise RuntimeError(f"Shot {index} did not finish")
+                time.sleep(4)
+            tiles.first.click(timeout=15000)
         page.get_by_text(f"AnimeForge run {run_id} shot {index}.",exact=False).first.wait_for(timeout=20000)
         print(f"Verified completed shot {index}",flush=True)
         # Export before saving the closing frame, as asset creation changes the project order.

@@ -10,6 +10,15 @@ on:
         options:
           - login
           - generate
+      resume_id:
+        description: Optional previous generation run ID for recovery
+        required: false
+        type: string
+      resume_count:
+        description: Number of already generated shots to recover (0-4)
+        required: false
+        default: '0'
+        type: string
   schedule:
     - cron: '11 1 * * 6'
 permissions:
@@ -38,6 +47,8 @@ jobs:
           BROWSERBASE_API_KEY: ${{ secrets.BROWSERBASE_API_KEY }}
           BROWSERBASE_CONTEXT_ID: ${{ secrets.BROWSERBASE_CONTEXT_ID }}
           FLOW_MODE: ${{ inputs.mode || 'generate' }}
+          FLOW_RESUME_ID: ${{ inputs.resume_id || '' }}
+          FLOW_RESUME_COUNT: ${{ inputs.resume_count || '0' }}
           PYTHONPATH: ${{ github.workspace }}
         run: python -u flow/browser.py
       - uses: actions/upload-artifact@v4
