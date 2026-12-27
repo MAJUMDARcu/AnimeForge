@@ -50,10 +50,12 @@ def main():
         user=os.getenv('KAGGLE_USERNAME')
         if not user or not os.getenv('KAGGLE_API_TOKEN'):
             print('::warning::Kaggle GPU not submitted. Set KAGGLE_USERNAME and KAGGLE_API_TOKEN.')
-            if os.getenv('GITHUB_EVENT_NAME')=='workflow_dispatch':sys.exit(1)
-            return
+            sys.exit(1)
         ident=package(folder,user)
-        response=cli('push','-p',tmp,'--accelerator','NvidiaTeslaT4')
+        try:
+            response=cli('push','-p',tmp,'--accelerator','NvidiaTeslaT4')
+        except sp.CalledProcessError:
+            sys.exit('Kaggle rejected the submission. Review the CLI message above. No GPU result claimed.')
         if 'error' in response.lower():raise RuntimeError('Kaggle rejected submission')
         print('Requested Kaggle T4')
         for _ in range(180):
