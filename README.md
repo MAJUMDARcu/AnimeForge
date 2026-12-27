@@ -6,9 +6,9 @@
 
 ## The duel
 
-The film follows two original fighters through a palm strike, a counterattack and an energy clash. The silent edit targets 832 × 480 at 24 fps. Twelve shots run for three seconds each. The final shot runs for two seconds. The hosted build decodes the MP4 and requires exactly 912 frames and 38 seconds before publication.
+The film follows two original fighters through a palm strike, a counterattack and an energy clash. The silent edit targets 832 × 480 at 24 fps. Twelve shots run for three seconds each. A two-second cutaway from a separate CausVid render in build 9 shows the barrier expanding at 00:27. The original landing closes the film. The hosted build decodes the MP4 and requires exactly 912 frames and 38 seconds before publication.
 
-The shot list in film.py describes intended motion. Both models receive the same character artwork. Within exchanges the renderer passes the last decoded frame to the next shot. At new exchanges it returns to the original image to reduce accumulated drift. Generative motion, anatomy and poses may vary. The storyboard shows a sample at 1.65 seconds in each source shot.
+The shot list in film.py describes intended motion. Both models receive the same character artwork. Within exchanges the renderer passes the last decoded frame to the next shot. At new exchanges it returns to the original image to reduce accumulated drift. Generative motion, anatomy and poses may vary. The storyboard shows a sample at 1.45 seconds in each edited shot.
 
 The public duel-v1 folder holds finished shots. Subsequent builds reuse them and resume missing shots when GPU service is available. After all 13 are complete the finished cut persists while the short model comparisons refresh. To produce a different sequence change the prompts in film.py and use a new folder version. When at least six shots are available but some are missing, the page labels the temporary retimed version as a slow-motion preview.
 
@@ -28,7 +28,7 @@ Use **Actions → Build and test fight demo → Run workflow** on main for a man
 
 Wan runs by default using the public Space, with no account required when anonymous quota is available. If the Space denies a request, the workflow keeps the procedural demo. Use [Test both video Spaces](https://github.com/MAJUMDARcu/AnimeForge/actions/workflows/check.yml) to test either model or both and inspect separate artifacts without replacing the published demo.
 
-The daily build renders Wan 2.1 14B with CausVid (causvid.mp4) and Wan 2.2 (model.mp4) using the same opening.png and scene.json prompt. Both use public ZeroGPU quotas without credentials. Each clip is trimmed to three seconds. When a render fails, the previous published clip is retained if available. See status.json for per-model results.
+The daily build renders Wan 2.1 14B with CausVid (causvid.mp4) and Wan 2.2 (model.mp4) using the same opening.png and scene.json prompt. The short demos use public ZeroGPU quotas without credentials. Missing film shots can use the free non-Pro HF_TOKEN account. No paid inference endpoint is configured. Each clip is trimmed to three seconds. When a render fails, the previous published clip is retained if available. See status.json for per-model results.
 
 [Wan 2.2 Fast](https://huggingface.co/spaces/zerogpu-aoti/wan2-2-fp8da-aoti-faster) · [Wan 2.1 CausVid](https://huggingface.co/spaces/ysharma/wan2-1-fast) · [ZeroGPU limits](https://huggingface.co/docs/hub/spaces-zerogpu)
 

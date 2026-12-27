@@ -19,7 +19,7 @@ shots = [
     "The cyan rings pulse rapidly, then crack into shards. Her fist forces a glowing orange fissure through the barrier.",
     "A powerful burst of orange and cyan throws both fighters apart. The camera shakes as clouds of white dust roll outward.",
     "At ground level, wind clears the dust between them. Both land in a crouch. Bits of stone bounce to a stop.",
-    "The two fighters lower their guard and exchange a tired smile as embers drift away. Slow camera pullback into sunset."
+    "Close-up on the barrier expanding from the defender's palm."
 ]
 identity = ("Dynamic hand-drawn anime, same two adult fighters at sunset in a ruined mountain arena. "
             "Short red hair and orange jacket on the left, long dark ponytail and teal robe on the right. "
@@ -69,7 +69,7 @@ def assemble(clips):
     reel=Path("reel")
     reel.mkdir(exist_ok=True)
     frames=912
-    lengths=[72]*12+[48] if len(clips)==13 else [frames//len(clips)+(i<frames%len(clips)) for i in range(len(clips))]
+    lengths=[48 if i==12 else 72 for i,p in clips] if len(clips)==13 else [frames//len(clips)+(i<frames%len(clips)) for i in range(len(clips))]
     sheet=Image.new("RGB",(4*208,((len(clips)+3)//4)*135),"#100e20")
     draw=ImageDraw.Draw(sheet)
     entries=[]
@@ -77,21 +77,29 @@ def assemble(clips):
     for j,(i,p) in enumerate(clips):
         n=lengths[j]
         vf="fps=24,scale=832:480,setsar=1"
+        if i==12:
+            vf+=",trim=start_frame=20,setpts=PTS-STARTPTS,crop=496:286:228:64,scale=832:480"
+        if i==7:
+            vf+=",crop=544:314:0:36,scale=832:480"
+        if i in (4,7,8,12,9):
+            vf+=",fade=t=in:s=0:n=4:color=white"
+        if i==11:
+            vf+=f",fade=t=out:s={n-12}:n=11"
         if n>72:
             vf+=f",setpts={n/72:.8f}*PTS,fps=24"
         vf+=",tpad=stop_mode=clone:stop_duration=1,format=yuv420p"
         ff("-i",p,"-an","-vf",vf,"-frames:v",n,"-c:v","libx264","-crf",16,"-preset","fast",reel/f"{j}.mp4")
         entries.append(f"file '{j}.mp4'")
-        timeline.append(dict(shot=i+1,start_frame=sum(lengths[:j]),frames=n,action=shots[i]))
-        ff("-ss","1.65","-i",p,"-frames:v",1,"-vf","scale=208:120","thumb.png")
+        timeline.append(dict(shot=j+1,source=p.name,start_frame=sum(lengths[:j]),frames=n,action=shots[i]))
+        ff("-ss","1.45","-i",reel/f"{j}.mp4","-frames:v",1,"-vf","scale=208:120","thumb.png")
         x,y=j%4*208,j//4*135
         sheet.paste(Image.open("thumb.png"),(x,y))
-        draw.text((x+4,y+120),f"{i+1:02}   {sum(lengths[:j])/24:.1f}s",fill="white")
+        draw.text((x+4,y+120),f"{j+1:02}   {sum(lengths[:j])/24:.1f}s",fill="white")
     sheet.save(site/"storyboard.jpg",quality=91)
     review=Image.new("RGB",(624,len(clips)*120))
     for j,(_,p) in enumerate(clips):
-        for col,sec in enumerate(("0.01","1.45","2.86")):
-            ff("-ss",sec,"-i",p,"-frames:v",1,"-vf","scale=208:120","thumb.png")
+        for col,sec in enumerate(("0.22","1.25",str((lengths[j]-5)/24))):
+            ff("-ss",sec,"-i",reel/f"{j}.mp4","-frames:v",1,"-vf","scale=208:120","thumb.png")
             review.paste(Image.open("thumb.png"),(208*col,j*120))
     review.save(site/"cuts.jpg",quality=90)
     (reel/"list.txt").write_text("\n".join(entries))
@@ -118,6 +126,10 @@ for i,action in enumerate(shots):
         if usable(example):
             shutil.copyfile(example,p)
             ready=True
+    if not ready and i==12 and usable(Path("alternate/causvid.mp4")):
+        shutil.copyfile("alternate/causvid.mp4",p)
+        ready=True
+        print("Using alternate CausVid performance from build 9")
     if not ready and not blocked:
         source=Path("opening.png")
         if clips and clips[-1][0]==i-1 and i not in (1,4,7,8,12):
@@ -142,6 +154,7 @@ for i,action in enumerate(shots):
             clips.append((i,p))
             continue
     p.unlink(missing_ok=True)
+clips.sort(key=lambda item:8.5 if item[0]==12 else item[0])
 print("Unique shots:",len(clips),flush=True)
 timeline=assemble(clips) if len(clips)>=6 else []
 (site/"film.json").write_text(json.dumps(dict(count=len(clips),timeline=timeline),indent=2))
