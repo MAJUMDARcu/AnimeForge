@@ -23,7 +23,7 @@ jobs:
       - name: Install renderer dependencies
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg python3-pil python3-requests
+          sudo apt-get install -y -qq ffmpeg python3-pil python3-requests python3-opencv python3-scipy
       - name: Build and test animation
         run: |
           mkdir site
@@ -38,8 +38,11 @@ jobs:
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
         run: /usr/bin/python3 -u film.py
-      - name: Inspect the thirteen takes
-        run: /usr/bin/python3 rushes.py
+      - name: Edit 60 fps master and mix original sound effects
+        run: |
+          /usr/bin/python3 -u master.py
+          ffmpeg -nostdin -v error -xerror -i site/duel60.mp4 -map 0 -f null -
+          ffmpeg -nostdin -hide_banner -i site/duel60.mp4 -vn -af volumedetect -f null - 2>&1 | grep volume
       - uses: actions/upload-artifact@v4
         with:
           name: AnimeForge
