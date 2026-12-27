@@ -63,6 +63,14 @@ def choose_reference(page):
     page.get_by_text("Martial artists fighting in arena",exact=True).last.click(timeout=15000)
 def generate(page):
     page.goto(PROJECT,wait_until="domcontentloaded",timeout=45000)
+    # Flow now defaults to its Agent panel. Close it and switch to the standard composer.
+    agent_settings=page.get_by_role("button",name="Agent settings",exact=True)
+    if agent_settings.count():
+        close_agent=exact(page,"button","Close").filter(visible=True)
+        if close_agent.count():close_agent.first.click(timeout=15000)
+        toggle=exact(page,"button","Flow Agent")
+        if toggle.count() and toggle.first.get_attribute("aria-pressed")=="true":
+            toggle.first.click(timeout=15000)
     check_account(page)
     print("Opening generation settings",flush=True)
     # Existing project contains the shared portrait and uses Frames, Veo Lite, 720p, x1.
