@@ -60,7 +60,9 @@ def check_account(page):
     print("Verified intended Google account and sufficient Flow credits",flush=True)
 def choose_reference(page, title):
     exact(page,"button","Start").click(timeout=15000)
-    page.get_by_role("option",name=title,exact=True).first.click(timeout=15000)
+    print("Selecting reference",title,flush=True)
+    page.get_by_text(title,exact=True).last.click(timeout=15000)
+    print("Reference selected",flush=True)
 
 def export_shot(page, urls, index):
     direct_share=exact(page,"button","Share").filter(visible=True)
@@ -122,6 +124,7 @@ def generate(page):
         if toggle.count() and toggle.first.get_attribute("aria-pressed")=="true":
             toggle.first.click(timeout=15000)
     check_account(page)
+    print("Opening generation settings",flush=True)
     exact(page,"button","Settings trigger").click(timeout=15000)
     page.get_by_role("radio",name="Video",exact=True).click()
     page.get_by_role("radio",name="Frames",exact=True).click()
@@ -130,6 +133,7 @@ def generate(page):
     page.get_by_text("Veo 3.1 - Lite",exact=True).last.click()
     page.get_by_role("link",name="10 credits",exact=True).wait_for(timeout=10000)
     exact(page,"button","Settings trigger").click()
+    print("Verified Veo Lite 10-credit setting",flush=True)
     run_id=os.environ["GITHUB_RUN_ID"]
     urls=[]
     ends=[]
