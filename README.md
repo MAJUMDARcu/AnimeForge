@@ -2,7 +2,15 @@
 
 [Watch Palm Strike](https://majumdarcu.github.io/AnimeForge/) · [Build history and MP4 artifacts](https://github.com/MAJUMDARcu/AnimeForge/actions/workflows/demo.yml)
 
-[Watch the 38-second cut](https://majumdarcu.github.io/AnimeForge/duel.mp4) · [Shot sheet](https://majumdarcu.github.io/AnimeForge/storyboard.jpg) · [Edit timeline](https://majumdarcu.github.io/AnimeForge/film.json)
+[Watch the 60 fps sound edit](https://majumdarcu.github.io/AnimeForge/duel60.mp4) · [18-shot gallery](https://majumdarcu.github.io/AnimeForge/edit60.jpg)
+
+## Sound edit
+
+The featured 38-second film recuts 13 existing takes into 18 shots. The camera keys, source ranges and hit times live in master.py. OpenCV estimates motion separately inside each shot and uses a single warped contour when two interpolated contours disagree. The 60 fps file contains interpolated frames. Fast limbs can still distort, and the source takes have some changes in hair, hands and clothing.
+
+foley.py synthesizes stereo air movement, footfalls, impacts, stone debris and energy effects from noise and transient oscillators. There is no music. The cloud build muxes 48 kHz AAC with H.264, checks for 2,280 frames and 38 seconds on both streams, then decodes both streams before publishing. The existing silent edit remains available.
+
+[Original 24 fps silent cut](https://majumdarcu.github.io/AnimeForge/duel.mp4) · [Shot sheet](https://majumdarcu.github.io/AnimeForge/storyboard.jpg) · [Edit timeline](https://majumdarcu.github.io/AnimeForge/film.json)
 
 ## The duel
 
