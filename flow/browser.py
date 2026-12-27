@@ -26,9 +26,15 @@ def exact(page,role,name):
     return page.get_by_role(role,name=name,exact=True)
 def check_account(page):
     import re
-    account=page.get_by_role("button",name=re.compile(r"Account details|Google Account:",re.I))
-    account.first.wait_for(timeout=20000)
-    account.first.click(timeout=10000)
+    print("Project loaded",page.url.startswith("https://flow.google.com/"),flush=True)
+    panel=page.get_by_role("button",name="Close account panel",exact=True)
+    if not panel.count():
+        account=page.get_by_role("button",name="Account details",exact=True).filter(visible=True)
+        if not account.count():account=page.get_by_role("button",name=re.compile(r"Google Account:",re.I)).filter(visible=True)
+        account.first.wait_for(timeout=20000)
+        print("Account control visible",flush=True)
+        account.first.click(timeout=15000)
+    print("Reading account panel",flush=True)
     expected="dipanmajumdar2005@gmail.com"
     deadline=time.monotonic()+25
     while time.monotonic()<deadline:
@@ -141,6 +147,10 @@ def main():
             print("Browser operation stopped:",type(exc).__name__,flush=True)
             if isinstance(exc,PlaywrightTimeout):
                 # Print only the expected controls, never account or session details.
+                try:
+                    names=page.get_by_role("button").evaluate_all("(els)=>els.filter(e=>e.getBoundingClientRect().width>0).map(e=>e.getAttribute('aria-label')||e.textContent.trim()).filter(x=>/account|settings|generation|^start$|^close$|video|frame|library|project/i.test(x)).slice(0,25)")
+                    print("Visible relevant controls:",[n if len(n)<80 and '@' not in n else '[account or long label]' for n in names],flush=True)
+                except Exception:pass
                 for label in ("Settings trigger","Account details","Start","Start generation","Close account panel"):
                     try:print(label,exact(page,"button",label).count(),flush=True)
                     except Exception:pass
