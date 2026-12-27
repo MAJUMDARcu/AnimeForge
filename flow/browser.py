@@ -26,17 +26,22 @@ def exact(page,role,name):
     return page.get_by_role(role,name=name,exact=True)
 def check_account(page):
     # Flow's project page exposes the active account and the available credits.
-    exact(page,"button","Account details").click(timeout=15000)
+    import re
+    account=page.get_by_role("button",name=re.compile(r"Account details|Google Account:",re.I))
+    account.first.wait_for(timeout=20000)
+    account.first.click(timeout=10000)
+    page.get_by_text("dipanmajumdar2005@gmail.com",exact=False).first.wait_for(timeout=10000)
     text=page.locator("body").inner_text()
     if "dipanmajumdar2005@gmail.com" not in text:
         raise RuntimeError("Intended Flow account is not authenticated")
-    import re
     matches=re.findall(r"([\d,]+)\s+Google Flow credits",text)
     if not matches:
         # Accessible link name is an alternative to rendered text.
         links=page.get_by_role("link",name=re.compile("Google Flow credits"))
         matches=re.findall(r"([\d,]+)\s+Google Flow credits",links.first.get_attribute("aria-label") or "") if links.count() else []
-    exact(page,"button","Close account panel").click(timeout=10000)
+    close=page.get_by_role("button",name=re.compile("Close account panel|Close",re.I))
+    if close.count():close.first.click(timeout=10000)
+    else:page.keyboard.press("Escape")
     if not matches or int(matches[0].replace(",",""))<50:
         raise RuntimeError("Could not verify at least 50 included Flow credits")
     print("Verified intended Google account and sufficient Flow credits",flush=True)
@@ -46,8 +51,10 @@ def choose_reference(page):
 def generate(page):
     page.goto(PROJECT,wait_until="domcontentloaded",timeout=45000)
     check_account(page)
+    print("Opening generation settings",flush=True)
     # Existing project contains the shared portrait and uses Frames, Veo Lite, 720p, x1.
     exact(page,"button","Settings trigger").click(timeout=15000)
+    print("Opened settings",flush=True)
     page.get_by_role("radio",name="Video",exact=True).click()
     page.get_by_role("radio",name="Frames",exact=True).click()
     page.get_by_role("radio",name="x1",exact=True).click()
@@ -57,6 +64,7 @@ def generate(page):
     page.get_by_role("link",name="10 credits",exact=True).wait_for(timeout=10000)
     exact(page,"button","Settings trigger").click()
     run_id=os.environ["GITHUB_RUN_ID"]
+    baseline=page.get_by_role("img",name="Generated video thumbnail").count()
     for index,prompt in enumerate(PROMPTS,1):
         choose_reference(page)
         field=page.get_by_role("textbox",name="What do you want to create?")
@@ -68,7 +76,7 @@ def generate(page):
     root=page.get_by_role("img",name="Generated video thumbnail")
     deadline=time.monotonic()+300
     while time.monotonic()<deadline:
-        if root.count()>=10:break
+        if root.count()>=baseline+5:break
         time.sleep(5)
     else:raise RuntimeError("Five fresh video tiles did not complete")
     urls=[]
@@ -124,5 +132,10 @@ def main():
         except Exception as exc:
             # CDP exceptions can contain signed connection URLs. Do not print them.
             print("Browser operation stopped:",type(exc).__name__,flush=True)
+            if isinstance(exc,PlaywrightTimeout):
+                # Print only the expected controls, never account or session details.
+                for label in ("Settings trigger","Account details","Start","Start generation","Close account panel"):
+                    try:print(label,exact(page,"button",label).count(),flush=True)
+                    except Exception:pass
             raise RuntimeError("Cloud browser test did not finish. Check Browserbase dashboard.") from None
 if __name__=="__main__":main()
