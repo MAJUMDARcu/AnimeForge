@@ -12,7 +12,7 @@ on:
           - generate
   push:
     branches: [main]
-    paths: ['.github/workflows/flow-browser.yml']
+    paths: ['.github/workflows/flow-browser.yml','flow/browser.py']
 permissions:
   contents: read
 concurrency:

@@ -25,25 +25,32 @@ def open_session():
 def exact(page,role,name):
     return page.get_by_role(role,name=name,exact=True)
 def check_account(page):
-    # Flow's project page exposes the active account and the available credits.
     import re
     account=page.get_by_role("button",name=re.compile(r"Account details|Google Account:",re.I))
     account.first.wait_for(timeout=20000)
     account.first.click(timeout=10000)
-    page.get_by_text("dipanmajumdar2005@gmail.com",exact=False).first.wait_for(timeout=10000)
-    text=page.locator("body").inner_text()
-    if "dipanmajumdar2005@gmail.com" not in text:
-        raise RuntimeError("Intended Flow account is not authenticated")
-    matches=re.findall(r"([\d,]+)\s+Google Flow credits",text)
-    if not matches:
-        # Accessible link name is an alternative to rendered text.
-        links=page.get_by_role("link",name=re.compile("Google Flow credits"))
-        matches=re.findall(r"([\d,]+)\s+Google Flow credits",links.first.get_attribute("aria-label") or "") if links.count() else []
-    close=page.get_by_role("button",name=re.compile("Close account panel|Close",re.I))
+    expected="dipanmajumdar2005@gmail.com"
+    deadline=time.monotonic()+25
+    while time.monotonic()<deadline:
+        texts=[]
+        for frame in page.frames:
+            try:
+                body=frame.locator("body")
+                texts.append(body.inner_text(timeout=1500))
+                texts.append(body.aria_snapshot(timeout=1500))
+            except Exception:pass
+        text="\n".join(texts)
+        matches=re.findall(r"([\d,]+)\s+(?:Google Flow|AI|Flow) credits",text,re.I)
+        if expected.lower() in text.lower() and matches:break
+        time.sleep(2)
+    else:
+        print("Account panel check: intended email visible",expected.lower() in text.lower(),"credit label visible",bool(matches),flush=True)
+        raise RuntimeError("Could not verify intended account and Flow credits")
+    if int(matches[0].replace(",",""))<50:
+        raise RuntimeError("Insufficient included Flow credits")
+    close=page.get_by_role("button",name=re.compile("Close account panel|^Close$",re.I))
     if close.count():close.first.click(timeout=10000)
     else:page.keyboard.press("Escape")
-    if not matches or int(matches[0].replace(",",""))<50:
-        raise RuntimeError("Could not verify at least 50 included Flow credits")
     print("Verified intended Google account and sufficient Flow credits",flush=True)
 def choose_reference(page):
     exact(page,"button","Start").click(timeout=15000)
