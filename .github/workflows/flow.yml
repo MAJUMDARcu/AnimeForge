@@ -1,0 +1,32 @@
+name: Assemble Flow Veo film
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['flow/assemble.py','.github/workflows/flow.yml']
+permissions:
+  contents: read
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg python3-numpy python3-scipy
+      - name: Retrieve and assemble five Flow clips
+        env:
+          FLOW_CLIP_URLS: ${{ secrets.FLOW_CLIP_URLS }}
+          PYTHONPATH: ${{ github.workspace }}
+        run: /usr/bin/python3 -u flow/assemble.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Veo-38
+          path: |
+            flow-result/veo38.mp4
+            flow-result/veo38.jpg
+            flow-result/shot-*.mp4
+          retention-days: 14
