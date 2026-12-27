@@ -88,6 +88,12 @@ def assemble(clips):
         sheet.paste(Image.open("thumb.png"),(x,y))
         draw.text((x+4,y+120),f"{i+1:02}   {sum(lengths[:j])/24:.1f}s",fill="white")
     sheet.save(site/"storyboard.jpg",quality=91)
+    review=Image.new("RGB",(624,len(clips)*120))
+    for j,(_,p) in enumerate(clips):
+        for col,sec in enumerate(("0.01","1.45","2.86")):
+            ff("-ss",sec,"-i",p,"-frames:v",1,"-vf","scale=208:120","thumb.png")
+            review.paste(Image.open("thumb.png"),(208*col,j*120))
+    review.save(site/"cuts.jpg",quality=90)
     (reel/"list.txt").write_text("\n".join(entries))
     movie=site/"duel.mp4"
     ff("-f","concat","-safe",1,"-i",reel/"list.txt","-an","-vf","setpts=N/(24*TB)","-r",24,"-c:v","libx264","-crf",16,"-movflags","+faststart",movie)
@@ -128,7 +134,7 @@ for i,action in enumerate(shots):
                 ready=False
             if ready or ready is None:
                 break
-        blocked=ready is None
+        blocked=not ready
     if ready:
         digest=hashlib.sha256(p.read_bytes()).digest()
         if digest not in digests:

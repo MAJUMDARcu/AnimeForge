@@ -10,13 +10,21 @@ model = os.getenv("TEST_MODEL") or scene["model"]
 hosts = {"wan":"zerogpu-aoti-wan2-2-fp8da-aoti-faster", "causvid":"ysharma-wan2-1-fast"}
 host = hosts[model]+".hf.space"
 base = "https://"+host+"/gradio_api"
+token=os.environ.pop("HF_TOKEN","")
 def call(method,url,**kwargs):
+    if token and url.startswith(base+"/"):
+        kwargs["headers"]={"X-HF-Authorization":"Bearer "+token}
     res = requests.request(method,url,allow_redirects=False,timeout=(10,210),**kwargs)
     if res.status_code != 200:
         raise RuntimeError(f"HTTP {res.status_code} at {urlparse(url).path.split(chr(47))[2]}")
     return res
 
 def compare():
+    if token:
+        profile=call("GET","https://huggingface.co/api/whoami-v2",headers={"Authorization":"Bearer "+token}).json()
+        if profile.get("type")!="user" or profile.get("isPro") is not False or profile.get("canPay",False) is not False:
+            return "Free quota eligibility unverified"
+        print("Using verified free ZeroGPU account")
     api_name = "/generate-video" if model=="causvid" else "/generate_video"
     schema=call("GET",base+"/info").json()
     params=schema["named_endpoints"][api_name]["parameters"]
