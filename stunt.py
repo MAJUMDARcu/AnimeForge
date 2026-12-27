@@ -10,22 +10,31 @@ combos=[
   "He blasts a volley of bright blue energy projectiles from his palm. She zigzags between shots, streaking toward him with fiery fists."
 ]
 sheet=Image.new('RGB',(960,4*110))
-blocked=os.getenv("GITHUB_EVENT_NAME")!="workflow_dispatch"
+disabled=set()
 for i,prompt in enumerate(combos):
     file=Path(f"site/stunt{i}.mp4")
     r=requests.get("https://majumdarcu.github.io/AnimeForge/"+file.name,timeout=18)
     if r.status_code==200 and r.content[4:8]==b'ftyp':
         file.write_bytes(r.content)
-    elif not blocked:
+    else:
         folder=Path("extra"+str(i))
         folder.mkdir(exist_ok=True)
-        cfg={"prompt":"High speed hand-drawn anime. Same red-haired woman in orange and dark haired man in teal. "+prompt+" Fast decisive actions, intense sakuga, no slow motion.","model":"wan"}
-        Path("extra.json").write_text(json.dumps(cfg))
-        env=dict(os.environ,SHOT_CONFIG="extra.json",SHOT_DIR=str(folder))
-        sp.run([sys.executable,"-u","cloud.py"],env=env,timeout=290,check=True)
-        if (folder/"model.mp4").exists():
-            shutil.copyfile(folder/"model.mp4",file)
-        else: blocked=True
+        for engine in ("causvid","wan"):
+            if engine in disabled:continue
+            print("Trying",engine,i,flush=True)
+            cfg={"prompt":"Continuous hand-drawn anime fight at sunset in the ruined arena. Keep the same two adults, red hair orange jacket left and long black ponytail teal robe right. "+prompt+" Preserve their faces and outfits. One continuous shot.","model":engine,"seed":718+i}
+            Path("extra.json").write_text(json.dumps(cfg))
+            env=dict(os.environ,SHOT_CONFIG="extra.json",SHOT_DIR=str(folder))
+            try:
+                sp.run([sys.executable,"-u","cloud.py"],env=env,timeout=300,check=True)
+                status=json.loads((folder/"status.json").read_text())["status"]
+            except sp.SubprocessError:status="timeout"
+            if status=="ready":
+                shutil.copyfile(folder/"model.mp4",file)
+                break
+            disabled.add(engine)
+            if any(x in status.lower() for x in ("quota","limit","eligibility","401","429")):
+                disabled.update(("wan","causvid"))
     if file.exists():
         sp.run(["ffmpeg","-loglevel","error","-y","-i",str(file),"-vf","fps=2,scale=160:100,tile=6x1","-frames:v","1","test.jpg"],check=True)
         sheet.paste(Image.open("test.jpg"),(0,i*110))

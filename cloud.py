@@ -30,9 +30,9 @@ def compare():
     params=schema["named_endpoints"][api_name]["parameters"]
     with open(os.getenv("SHOT_IMAGE","opening.png"),"rb") as fp:
         path=call("POST",base+"/upload",files={"files":("opening.png",fp,"image/png")}).json()[0]
-    data=dict(prompt=scene["prompt"],negative_prompt="blurry, static, extra limbs, captions, watermark",
+    data=dict(prompt=scene["prompt"],negative_prompt="blurry, static, extra limbs, captions, watermark, costume change, hair color change, clones, loop, camera cut",
               input_image={"path":path,"orig_name":"opening.png","meta":{"_type":"gradio.FileData"}},
-              duration_seconds=3.0,guidance_scale=1,seed=42,randomize_seed=True)
+              duration_seconds=3.0,guidance_scale=1,seed=scene.get('seed',42),randomize_seed='seed' not in scene)
     if model=="wan":
         data.update(steps=6,guidance_scale_2=1)
     else:
@@ -58,7 +58,9 @@ def compare():
                 for marker in ("quota", "runs limit", "authentication", "log in", "sign in", "invalid", "timeout"):
                     if marker in line.lower():
                         return "Space error: "+marker
-                return "Space returned an error without a recognized reason"
+                for marker in ("cuda","busy","queue","capacity","gpu","exception","expired","connection","null","runtime","rate limit","not enough","unavailable","aborted"):
+                    if marker in failure:return "Space failure: "+marker
+                return "Unclassified Space failure"
             if event!="complete":
                 continue
             item=json.loads(line[5:])[0]
