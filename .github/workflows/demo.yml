@@ -8,7 +8,6 @@ on:
     - cron: '17 2 * * *'
 permissions:
   contents: read
-  actions: read
 concurrency:
   group: demo
   cancel-in-progress: false
@@ -35,19 +34,12 @@ jobs:
           test "$(ffprobe -v error -select_streams v:0 -show_entries stream=nb_frames -of csv=p=0 site/fight.mp4)" = 72
       - name: Build both free Space demos
         run: /usr/bin/python3 publish.py
-      - name: Collect alternate barrier take for the impact insert
-        if: github.event_name == 'push'
-        continue-on-error: true
-        uses: actions/download-artifact@v4
-        with:
-          run-id: 52017007939
-          github-token: ${{ github.token }}
-          name: AnimeForge
-          path: alternate
       - name: Chain shots and validate 38-second film
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
         run: /usr/bin/python3 -u film.py
+      - name: Inspect the thirteen takes
+        run: /usr/bin/python3 rushes.py
       - uses: actions/upload-artifact@v4
         with:
           name: AnimeForge
