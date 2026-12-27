@@ -36,6 +36,8 @@ jobs:
           BROWSERBASE_API_KEY: ${{ secrets.BROWSERBASE_API_KEY }}
           BROWSERBASE_CONTEXT_ID: ${{ secrets.BROWSERBASE_CONTEXT_ID }}
           FLOW_MODE: ${{ inputs.mode || 'generate' }}
+          FLOW_RESUME_ID: ${{ github.event_name == 'push' && '52162175911' || '' }}
+          FLOW_RESUME_FROM: ${{ github.event_name == 'push' && '5' || '1' }}
           PYTHONPATH: ${{ github.workspace }}
         run: python -u flow/browser.py
       - uses: actions/upload-artifact@v4

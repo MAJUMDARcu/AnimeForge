@@ -84,9 +84,11 @@ def generate(page):
     # Refuse any generation if the UI does not show the known 10-credit cost.
     page.get_by_role("link",name="10 credits",exact=True).wait_for(timeout=10000)
     exact(page,"button","Settings trigger").click()
-    run_id=os.environ["GITHUB_RUN_ID"]
+    run_id=os.getenv("FLOW_RESUME_ID") or os.environ["GITHUB_RUN_ID"]
+    start_index=int(os.getenv("FLOW_RESUME_FROM","1"))
     baseline=page.get_by_role("img",name="Generated video thumbnail").count()
-    for index,prompt in enumerate(PROMPTS,1):
+    for index in range(start_index,6):
+        prompt=PROMPTS[index-1]
         choose_reference(page)
         field=page.get_by_role("textbox",name="What do you want to create?")
         field.fill(f"AnimeForge run {run_id} shot {index}. Exact same two adult anime fighters and costumes from reference. {prompt} Rapid precise action, cinematic hand-drawn cel animation, 16:9, original sound effects only, no music or dialogue.")
@@ -97,21 +99,23 @@ def generate(page):
     root=page.get_by_role("img",name="Generated video thumbnail")
     deadline=time.monotonic()+300
     while time.monotonic()<deadline:
-        if root.count()>=baseline+5:break
+        if root.count()>=baseline+6-start_index:break
         time.sleep(5)
     else:raise RuntimeError("Five fresh video tiles did not complete")
     urls=[]
     for index in range(1,6):
         # Newest first in Flow's default sort. Confirm actual prompt in editor.
         page.get_by_role("img",name="Generated video thumbnail").nth(5-index).click(timeout=15000)
-        page.get_by_text(f"AnimeForge run {run_id} shot {index}.",exact=False).wait_for(timeout=20000)
+        page.get_by_text(f"AnimeForge run {run_id} shot {index}.",exact=False).first.wait_for(timeout=20000)
+        print(f"Verified completed shot {index}",flush=True)
         page.get_by_role("button",name="More options",exact=True).click()
         page.get_by_text("Share media",exact=True).click()
         switch=page.get_by_role("switch",name="Include inputs")
         if switch.get_attribute("aria-checked")=="true":switch.click()
         page.context.grant_permissions(["clipboard-read","clipboard-write"],origin="https://flow.google.com")
         exact(page,"button","Copy link").click()
-        page.get_by_role("dialog",name="Share").wait_for(state="hidden",timeout=30000)
+        page.get_by_role("button",name="Copy link",exact=True).wait_for(state="hidden",timeout=30000)
+        page.get_by_role("button",name="Back button to go to previous page").wait_for(state="visible",timeout=30000)
         share=page.evaluate("navigator.clipboard.readText()")
         if not share.startswith("https://flow.google.com/shared/video/"):raise RuntimeError("Flow share export unavailable")
         public=page.context.new_page()
