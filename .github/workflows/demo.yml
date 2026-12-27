@@ -2,7 +2,7 @@ name: Build and test fight demo
 on:
   push:
     branches: [main]
-    paths: ['*.py', 'scene.json', 'opening.png', 'index.html', '.github/workflows/demo.yml']
+    paths: ['*.py', 'providers/horde.py', 'scene.json', 'opening.png', 'index.html', '.github/workflows/demo.yml']
   workflow_dispatch:
   schedule:
     - cron: '17 2 * * *'
@@ -32,12 +32,11 @@ jobs:
           ffmpeg -v error -i site/fight.mp4 -f null -
           ffprobe -v error -show_entries stream=width,height,nb_frames,duration site/fight.mp4
           test "$(ffprobe -v error -select_streams v:0 -show_entries stream=nb_frames -of csv=p=0 site/fight.mp4)" = 72
-      - name: Check public dedicated image-to-video services
+      - name: Generate AI Horde lightning texture
         continue-on-error: true
-        run: /usr/bin/python3 providers/catalog.py
+        run: /usr/bin/python3 -u providers/horde.py
       - name: Generate fight variations
         env:
-          TRY_FRESH: "1"
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
         run: /usr/bin/python3 -u stunt.py
       - name: Build both free Space demos

@@ -177,6 +177,26 @@ def powers(img,t,k):
             glow(np.c_[x,y],ice,5)
     else:return img
     return cv.add(img,cv.addWeighted(fx,1,cv.GaussianBlur(fx,(31,31),7),1.35,0))
+burst=cv.imread('burst.png',0) if Path('burst.png').exists() else None
+burst_count=0
+def discharge(img,t):
+    global burst_count
+    if burst is None:return img
+    for at,x,y,spin in [(.72,440,180,1),(7.76,327,265,-1),(11.82,478,201,1),(14.81,413,200,-1),(18.04,416,216,1),(24.21,461,184,-1),(29.31,474,197,1),(33.38,432,192,-1)]:
+        d=t-at
+        if not -.08<=d<.44:continue
+        u=(d+.08)/.52
+        m=cv.getRotationMatrix2D((256,256),spin*(36*u+at*83),.15+1.85*u**.65)
+        m[:,2]+=[x-256,y-256]
+        l=cv.warpAffine(burst,m,(W,H))
+        fall=np.maximum(0,1-((grid[:,:,0]-x)**2+(grid[:,:,1]-y)**2)/(37+400*u**.65)**2)
+        l=np.uint8(l*fall*min(1,u*7)*(1-u)**1.4)
+        layer=cv.merge([l//3,cv.convertScaleAbs(l,alpha=.7),l])
+        if spin<0:layer=layer[:,:,::-1].copy()
+        burst_count+=1
+        return cv.add(img,layer)
+    return img
+
 def techniques(img,t,k):
     img=powers(img,t,k)
     for at,side in bolts:
@@ -302,6 +322,7 @@ for shot,(i,first,last,end,src,dst) in enumerate(shots):
             pair=n
         pose=np.array(src)+(np.array(dst)-src)*u*u*(3-2*u)
         out=techniques(compose(tween.at(pos-n),k/60,pose,k),k/60,k)
+        out=discharge(out,k/60)
         proc.stdin.write(out.tobytes())
         if k==(start+stop)//2:
             y=shot//3*120
@@ -310,6 +331,10 @@ for shot,(i,first,last,end,src,dst) in enumerate(shots):
     start=stop
     del clip
 proc.stdin.close()
+if burst is not None:
+    assert burst_count>200
+    print("Verified Horde effect frames",burst_count)
+else:print("No fresh Horde output, standard edit only")
 assert proc.wait()==0 and start==2280
 cv.imwrite("site/edit60.jpg",sheet)
 cv.imwrite("site/opening.jpg",cv.resize(cv.imread("opening.png"),(832,480),interpolation=cv.INTER_AREA))
