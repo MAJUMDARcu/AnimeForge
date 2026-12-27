@@ -59,10 +59,16 @@ def check_account(page):
     else:page.keyboard.press("Escape")
     print("Verified intended Google account and sufficient Flow credits",flush=True)
 def choose_reference(page, title):
-    exact(page,"button","Start").click(timeout=15000)
+    start=exact(page,"button","Start")
+    if not start.count():
+        exact(page,"button","Clear prompt").click(timeout=10000)
+    start.click(timeout=15000)
     print("Selecting reference",title,flush=True)
-    page.get_by_text(title,exact=True).last.click(timeout=15000)
-    print("Reference selected",flush=True)
+    page.get_by_role("option",name=title,exact=True).first.click(timeout=15000)
+    add=exact(page,"button","Add to prompt")
+    if add.count():add.click(timeout=15000)
+    page.get_by_role("heading",name="Select a frame image").wait_for(state="hidden",timeout=15000)
+    print("Reference selected and applied",flush=True)
 
 def export_shot(page, urls, index):
     direct_share=exact(page,"button","Share").filter(visible=True)
