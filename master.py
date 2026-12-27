@@ -11,7 +11,7 @@ grid=np.stack(np.meshgrid(np.arange(W),np.arange(H)),axis=-1).astype("float32")
 flow=cv.DISOpticalFlow_create(cv.DISOPTICAL_FLOW_PRESET_FAST)
 flow.setUseSpatialPropagation(True)
 def remap(x,coords):
-    return cv.remap(x,coords,None,cv.INTER_LINEAR,borderMode=cv.BORDER_REFLECT_101)
+    return cv.remap(x,coords.astype(np.float32,copy=False),None,cv.INTER_LINEAR,borderMode=cv.BORDER_REFLECT_101)
 
 class Tween:
     """Interpolate an adjacent pair only, preserving hard cuts and linework."""
@@ -109,7 +109,7 @@ cut(11,.04,1.52,35.04,wide,mid,(1.04,34.64),.76,-.31)
 cut(11,1.52,2.94,36.2,mid,low)
 cut(2,1.72,2.97,36.91,left,mid)
 cut(6,1.53,2.77,38,mid,wide,(2.04,37.34),1)
-bolts=[(9.64,-1),(10.03,-1),(10.39,-1),(18.66,1),(19.04,1),(21.03,1),(26.18,1),(26.51,1),(26.88,1),(29.56,1),(29.82,1),(30.12,1)]
+bolts=[(9.64,-1),(10.03,-1),(10.39,-1),(18.66,1),(19.04,1),(19.43,1),(26.18,1),(26.51,1),(26.88,1),(29.56,1),(29.82,1),(30.12,1)]
 hits.extend((at,.48,.31*side) for at,side in bolts)
 rush=[(at,.32 if s<.7 else .48,.73*np.sign(p),.13+.09*s) for at,s,p in hits]
 mix(hits,rush,[(9.36,1.2,.09),(18.33,1.2,.09),(21.58,2.88,.12),(25.9,2.24,.1),(28.12,4.93,.17)],[(.69,.92),(5.39,.94),(13.6,.96),(17.6,.92),(23.48,.9),(34.66,1.42)],33.05)
@@ -119,8 +119,8 @@ mix(hits,rush,[(9.36,1.2,.09),(18.33,1.2,.09),(21.58,2.88,.12),(25.9,2.24,.1),(2
 def time_map(u,mark,contact):
     if mark is None:return u
     # 'contact' is the desired fraction of the shot, 'mark' its source fraction.
-    return np.interp(u,[0,contact*.56,contact,contact+.025,contact+.45*(1-contact),1],
-                     [0,mark*.26,mark,mark,mark+.78*(1-mark),1])
+    return float(np.interp(u,[0,contact*.56,contact,contact+.025,contact+.45*(1-contact),1],
+                     [0,mark*.26,mark,mark,mark+.78*(1-mark),1]))
 
 def techniques(img,t,k):
     for at,side in bolts:
