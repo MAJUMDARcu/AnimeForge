@@ -94,18 +94,19 @@ def export_shot(page, bb, session_id, seen, index):
     raise RuntimeError(f"Original download for shot {index} did not arrive")
 
 def save_end_frame(page, index):
-    video=page.locator("video").filter(visible=True).first
-    page.wait_for_function("document.querySelector('video')?.readyState >= 2",timeout=30000)
+    print(f"Preparing closing frame for shot {index}",flush=True)
+    video=page.locator("video").first
+    page.wait_for_function("document.querySelector('video') && document.querySelector('video').readyState >= 2",timeout=30000)
+    print("Video ready for seeking",flush=True)
     # Scrub the actual editor timeline just before the 8-second boundary.
     # Clicking the timeline updates the editor's playhead used by Save frame.
     label=page.get_by_text("08",exact=True).filter(visible=True).first
-    label.scroll_into_view_if_needed(timeout=10000)
-    box=label.bounding_box()
-    page.mouse.click(box["x"]+box["width"]/2-2,box["y"]+box["height"]/2)
+    label.click(timeout=15000)
+    print("Clicked final timeline marker",flush=True)
     page.wait_for_function("document.querySelector('video')?.currentTime > 7.5 && document.querySelector('video')?.currentTime < 8",timeout=12000)
-    page.wait_for_function("!document.querySelector('video')?.seeking",timeout=12000)
+    page.wait_for_function("document.querySelector('video') && !document.querySelector('video').seeking",timeout=12000)
     timestamp=video.evaluate("(v)=>v.currentTime")
-    video.hover(timeout=10000)
+    print(f"Closing frame seek timestamp {timestamp:.3f}",flush=True)
     save=exact(page,"button","Save frame")
     save.wait_for(state="visible",timeout=15000)
     save.click(timeout=15000)
@@ -207,7 +208,14 @@ def main():
             browser.close()
         except Exception as exc:
             # CDP exceptions can contain signed connection URLs. Do not print them.
-            print("Browser operation stopped:",type(exc).__name__,flush=True)
+            import traceback
+            frames=traceback.extract_tb(exc.__traceback__)
+            print("Browser operation stopped:",type(exc).__name__,[(f.name,f.lineno) for f in frames if f.filename.endswith("flow/browser.py")],flush=True)
+            # The first error line may contain a CDP URL: remove all URLs and credentials.
+            if isinstance(exc,PlaywrightTimeout):pass
+            else:
+                msg=re.sub(r"https?://\\S+|wss?://\\S+","[url]",str(exc).splitlines()[0])
+                print("Sanitized operation diagnostic:",msg.replace(KEY,"[key]").replace(CONTEXT,"[context]")[:160],flush=True)
             if isinstance(exc,PlaywrightTimeout):
                 # Print only the expected controls, never account or session details.
                 try:
