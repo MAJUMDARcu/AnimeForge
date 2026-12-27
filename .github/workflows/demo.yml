@@ -37,7 +37,9 @@ jobs:
       - name: Chain shots and validate 38-second film
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
-        run: /usr/bin/python3 -u film.py
+        run: |
+          /usr/bin/python3 -u film.py
+          /usr/bin/python3 -u stunt.py
       - name: Edit 60 fps master and mix original sound effects
         run: |
           /usr/bin/python3 -u master.py
