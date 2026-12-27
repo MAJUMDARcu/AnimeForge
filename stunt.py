@@ -10,7 +10,7 @@ combos=[
   "He blasts a volley of bright blue energy projectiles from his palm. She zigzags between shots, streaking toward him with fiery fists."
 ]
 sheet=Image.new('RGB',(960,4*110))
-blocked=False
+blocked=os.getenv("GITHUB_EVENT_NAME")!="workflow_dispatch"
 for i,prompt in enumerate(combos):
     file=Path(f"site/stunt{i}.mp4")
     r=requests.get("https://majumdarcu.github.io/AnimeForge/"+file.name,timeout=18)
