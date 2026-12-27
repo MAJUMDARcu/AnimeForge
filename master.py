@@ -35,13 +35,34 @@ class Tween:
         cv.copyTo(a if t<.5 else b,cv.threshold(err,23,255,cv.THRESH_BINARY)[1],blend)
         return blend
 
+def vortex():
+    plate=cv.resize(cv.imread("opening.png"),(W,H))
+    for t in np.linspace(0,1,72):
+        layer=np.zeros_like(plate)
+        for side,color in [(-1,(24,103,255)),(1,(255,164,31))]:
+            def point(u):
+                r=182*(1-min(1,u/.77)**3)
+                theta=12*u*u
+                return (int(416+side*r*np.cos(theta)),int(215+side*r*.73*np.sin(theta)))
+            if t<.8:
+                for j in range(46,0,-1):
+                    u=max(0,t-j*.004)
+                    cv.line(layer,point(u),point(u+.004),color,48-j,cv.LINE_AA)
+                cv.circle(layer,point(t),17,(237,250,255),-1,cv.LINE_AA)
+            if t>.76:
+                r=int((t-.76)*1980)
+                cv.ellipse(layer,(416,215),(r,r//2),side*36,0,360,color,7,cv.LINE_AA)
+        img=cv.convertScaleAbs(plate,alpha=.69+.23*np.cos(t*6.28))
+        yield cv.add(img,cv.addWeighted(layer,1,cv.GaussianBlur(layer,(45,45),11),1.65,0))
+
 def frames(i):
+    if i==-1:return list(vortex())
     cap=cv.VideoCapture(f"site/stunt{i-13}.mp4" if i>=13 else f"site/duel-v1/{i:02}.mp4")
     data=[]
     while True:
         ok,frame=cap.read()
         if not ok:break
-        data.append(frame)
+        data.append(cv.resize(frame,(832,480)))
     cap.release()
     assert len(data)>40
     return data
@@ -63,56 +84,55 @@ def cut(i,a,b,end,src=wide,dst=mid,hit=None,power=.8,pan=.12):
         hits.append((at,power,pan))
     shots.append((i,a,b,end,src,dst))
 
-cut(1,.12,1.61,1.05,mid,wide,(1.15,.66),.94)
-cut(1,1.61,2.94,1.92,wide,low,(2.73,1.76),.43,-.35)
-cut(2,1.63,2.98,2.68,left,mid)
-cut(3,.02,1.56,3.54,mid,low,(.28,2.88),.48,-.31)
-cut(3,1.56,2.41,4.08,low,left)
-cut(4,.48,1.68,4.91,mid,wide,(1.25,4.58),.74)
-cut(4,1.68,2.98,5.88,wide,mid,(2.25,5.35),1,.31)
-cut(5,.05,.77,6.42,mid,low,(.47,6.22),.43,-.24)
 
-# Low guard into a close-range flurry
-cut(5,.77,1.42,6.82,low,(1.88,.48,.68),(1.08,6.62),.52)
-cut(7,.12,2.48,8.15,left,mid,(1.16,7.54),.7)
-cut(1,.84,1.48,8.55,right,(1.53,.54,.39),(1.16,8.34),.83)
-cut(1,1.48,2.87,9.34,mid,wide)
-cut(0,.67,2.88,10.66,wide,left)
-cut(2,1.45,2.98,11.56,mid,wide)
-cut(3,.05,1.35,12.36,wide,mid,(.31,11.79),.59,-.26)
-cut(3,1.35,2.42,13.02,mid,right)
-cut(6,1.45,2.92,14.21,mid,wide,(2.04,13.56),.98)
-# Return from dust, aerial counter and follow-up
-cut(7,.12,1.65,15,left,(1.43,.38,.4))
-cut(4,.09,1.47,15.81,wide,mid,(1.25,15.61),.71)
-cut(4,1.47,2.59,16.43,mid,(1.47,.58,.47),(2.25,16.21),.89,.27)
-cut(4,2.59,2.98,16.72,mid,wide)
-cut(5,.03,.72,17.19,wide,mid,(.36,16.94),.47,-.28)
-cut(6,1.58,2.91,18.06,wide,mid,(2.04,17.54),1)
-cut(0,.25,2.7,19.53,right,wide)
-cut(2,1.31,2.96,20.54,wide,mid)
-cut(7,.38,2.74,21.73,left,(1.54,.36,.45))
-cut(8,.06,1.68,22.78,right,mid,(.72,22.14),.6,.24)
-cut(8,1.68,2.96,23.67,mid,wide,(2.68,23.43),.91)
-cut(12,1.58,2.96,24.54,(1.67,.57,.41),right)
-# Parry, rush, break the barrier
-cut(3,.13,1.43,25.31,mid,low,(.38,24.73),.6,-.25)
-cut(3,1.43,2.34,25.87,low,left)
-cut(7,.05,2.79,27.18,left,mid)
-cut(12,.38,1.99,28.18,wide,mid,(1.65,27.92),.87)
-cut(12,1.99,2.94,28.89,mid,(1.58,.58,.41))
-cut(9,.09,1.48,30,wide,mid)
-cut(9,1.48,2.96,31.25,mid,wide,(2.19,30.64),.66)
-cut(10,.04,1.42,32.39,wide,(1.53,.53,.42))
-cut(10,1.42,2.92,33.94,mid,wide,(2.03,33.03),1.18)
-cut(11,.04,1.52,35.04,wide,mid,(1.04,34.64),.76,-.31)
-cut(11,1.52,2.94,36.2,mid,low)
-cut(2,1.72,2.97,36.91,left,mid)
-cut(6,1.53,2.77,38,mid,wide,(2.04,37.34),1)
-bolts=[(9.64,-1),(10.03,-1),(10.39,-1),(18.66,1),(19.04,1),(19.43,1),(26.18,1),(26.51,1),(26.88,1),(29.56,1),(29.82,1),(30.12,1)]
+cut(1,.12,1.62,1.26,mid,wide,(1.15,.72),.98)
+cut(1,1.62,2.97,2.45,wide,low,(2.75,2.21),.47,-.34)
+cut(0,.42,2.94,4.53,right,wide)
+cut(2,.09,1.72,5.91,wide,left)
+cut(2,1.72,2.98,6.92,left,mid)
+cut(3,.02,1.6,8.41,mid,low,(.29,7.24),.56,-.28)
+cut(3,1.6,2.46,9.23,low,left)
+cut(4,.05,1.72,10.97,wide,mid,(1.25,10.54),.81)
+cut(4,1.72,2.98,12.46,mid,wide,(2.25,11.82),1,.3)
+cut(5,.04,.75,13.26,wide,low,(.46,13.02),.46,-.25)
+cut(5,.75,1.49,13.94,low,(1.75,.49,.68),(1.09,13.62),.52)
+cut(6,1.15,2.98,15.6,mid,wide,(2.04,14.81),1)
+
+cut(13 if Path("site/stunt0.mp4").exists() else -1,0,3,18.77,wide,mid)
+cut(7,.06,2.88,21.14,left,(1.56,.4,.43))
+cut(8,.1,1.56,23.00,right,mid,(.75,21.75),.61,.33)
+cut(8,1.56,2.97,24.64,mid,wide,(2.67,24.21),.93)
+cut(12,1.55,2.96,26.38,(1.44,.6,.41),(1.85,.56,.44),(1.88,25.08),.64)
+cut(9,.12,1.52,28.39,mid,wide)
+cut(9,1.52,2.96,30.46,wide,mid,(2.37,29.31),.72)
+cut(10,.06,1.86,32.99,mid,(1.61,.55,.44))
+cut(10,1.86,2.97,34.59,wide,mid,(2.06,33.38),1.19)
+cut(11,.06,1.54,36.48,wide,mid,(1.04,35.81),.82,-.28)
+cut(11,1.54,2.96,38.00,mid,low)
+bolts=[(3.14,-1),(3.51,-1),(3.88,-1),(4.24,-1)]
 hits.extend((at,.48,.31*side) for at,side in bolts)
+hits.extend([(7.76,.71,-.4),(18.04,.94,.01),(19.62,.51,-.26),(35.92,.57,.4)])
 rush=[(at,.32 if s<.7 else .48,.73*np.sign(p),.13+.09*s) for at,s,p in hits]
-mix(hits,rush,[(9.36,1.2,.09),(18.33,1.2,.09),(21.58,2.88,.12),(25.9,2.24,.1),(28.12,4.93,.17)],[(.69,.92),(5.39,.94),(13.6,.96),(17.6,.92),(23.48,.9),(34.66,1.42)],33.05)
+mix(hits,rush,[(2.77,1.65,.1),(11.42,.74,.12),(15.61,2.54,.14),(22.64,3.91,.13),(26.61,5.83,.17)],[(.73,.9),(7.24,1.13),(11.82,.97),(14.83,1.13),(24.79,.89),(35.82,2.1)],33.38)
+# Check each edit in source time, before retiming, optical flow or effects.
+def audit():
+    seen={}
+    signatures=[]
+    for i,a,b,end,*_ in shots:
+        assert 0<=a<b<=3 and a>=seen.get(i,0),("replayed range",i,a,b)
+        seen[i]=b
+    for i in seen:
+        clip=frames(i)
+        samples=np.stack([cv.resize(f,(64,36),interpolation=cv.INTER_AREA) for f in clip]).astype(np.float32)
+        samples=samples[np.linspace(0,len(samples)-1,24).astype(int)]
+        motion=np.mean(np.abs(np.diff(samples,axis=0)))
+        assert motion>.25,("frozen take",i)
+        for j,prev in signatures:
+            assert np.mean(np.abs(samples-prev))>1.5,("near duplicate take",i,j)
+        signatures.append((i,samples))
+        del clip
+    print("Verified non-overlapping ranges and distinct takes",len(signatures))
+audit()
 
 # Time measured in seconds relative to contact. Compress anticipation and
 # add a two-frame hit stop. Source movement accelerates into contact.
@@ -122,7 +142,43 @@ def time_map(u,mark,contact):
     return float(np.interp(u,[0,contact*.56,contact,contact+.025,contact+.45*(1-contact),1],
                      [0,mark*.26,mark,mark,mark+.78*(1-mark),1]))
 
+def powers(img,t,k):
+    fx=np.zeros_like(img)
+    rng=np.random.default_rng(k//3)
+    ice=(255,178,57)
+    fire=(36,131,255)
+    def glow(points,color,w):
+        path=np.int32(points)
+        for width,c in [(w,color),(max(1,w//3),(235,250,255))]:
+            cv.polylines(fx,[path],False,c,width,cv.LINE_AA)
+    if 7.15<t<8.22:
+        # A travelling ridge of jagged basalt erupts beneath the guard.
+        for j in range(8):
+            u=(t-7.15-.079*j)*2.15
+            if not 0<u<1:continue
+            x=626-j*57
+            h=int((113+11*j)*np.sin(np.pi*u)**.65)
+            top=(x-h//3,421-h)
+            cv.fillConvexPoly(img,np.int32([(x-37,465),top,(x+44,465)]),(68,54,56),cv.LINE_AA)
+            cv.fillConvexPoly(img,np.int32([(x+12,465),top,(x+44,465)]),(115,82,73),cv.LINE_AA)
+            glow([(x-37,465),top,(x+43,465)],ice,4)
+    elif 11.43<t<12.21:
+        # Crescent follows the high kick.
+        u=(t-11.43)/.78
+        for j in range(21):
+            theta=np.linspace(4.0+u*3+j*.075,4.0+u*3+(j+1)*.075,6)
+            glow(np.c_[383+201*np.cos(theta),263+177*np.sin(theta)],fire,1+int(19*np.sin(j*.15)*np.sin(u*np.pi)))
+    elif 18.42<t<19.76:
+        u=(t-18.42)/1.34
+        for j in range(3):
+            x=np.linspace(574,574-327*min(1,u*3.3),29)
+            y=204+np.sin(np.linspace(0,6.28,29)+j*2+u*14)*25
+            y+=rng.normal(0,11,29)
+            glow(np.c_[x,y],ice,5)
+    else:return img
+    return cv.add(img,cv.addWeighted(fx,1,cv.GaussianBlur(fx,(31,31),7),1.35,0))
 def techniques(img,t,k):
+    img=powers(img,t,k)
     for at,side in bolts:
         u=(t-at+.25)/.25
         if not 0<=u<=1.48:continue
@@ -144,7 +200,7 @@ def techniques(img,t,k):
         d=t-at
         if strength<.55 or d<-.19 or d>.31: continue
         x=int(416+pan*225)
-        y=202 if abs(at-34.64)>.05 else 305
+        y=202 if abs(at-35.81)>.05 else 305
         direction=1 if pan>=0 else -1
         if d<-.018:
             # Directional smears drawn from the moving contour.
@@ -266,7 +322,7 @@ print("Verified",v["nb_frames"],v["avg_frame_rate"],a["sample_rate"],a["channels
 
 # Preserve audio sync across the three excerpts.
 parts=[]
-for j,(a,b) in enumerate([(0,6.5),(15,18),(32.5,35)]):
+for j,(a,b) in enumerate([(6.5,12.5),(15.6,18.6),(32,35)]):
     parts.extend([f"[0:v]trim={a}:{b},setpts=PTS-STARTPTS[v{j}]",
                   f"[0:a]atrim={a}:{b},asetpts=PTS-STARTPTS,afade=t=in:d=0.015,afade=t=out:st={b-a-.08}:d=0.08[a{j}]"])
 parts.append("[v0][a0][v1][a1][v2][a2]concat=n=3:v=1:a=1[v][a]")

@@ -10,9 +10,29 @@ combos=[
   "He blasts a volley of bright blue energy projectiles from his palm. She zigzags between shots, streaking toward him with fiery fists."
 ]
 sheet=Image.new('RGB',(960,4*110))
-disabled=set()
+import cv2 as cv, numpy as np
+signatures=[]
+report=[]
+disabled=set() if os.getenv("GITHUB_EVENT_NAME")!="push" else {"wan","causvid"}
+def validate(file):
+    cap=cv.VideoCapture(str(file))
+    seq=[]
+    while True:
+        ok,img=cap.read()
+        if not ok:break
+        seq.append(cv.resize(img,(64,36),interpolation=cv.INTER_AREA))
+    cap.release()
+    if len(seq)<42:return False
+    seq=np.float32(seq)[np.linspace(0,len(seq)-1,24).astype(int)]
+    ref=cv.resize(cv.imread("opening.png"),(64,36),interpolation=cv.INTER_AREA)
+    if np.abs(seq[0]-ref).mean()>26:return False
+    if np.abs(np.diff(seq,axis=0)).mean()<1.2:return False
+    if any(np.abs(seq-other).mean()<4 for other in signatures):return False
+    signatures.append(seq)
+    return True
 for i,prompt in enumerate(combos):
     file=Path(f"site/stunt{i}.mp4")
+    status="Awaiting free render"
     r=requests.get("https://majumdarcu.github.io/AnimeForge/"+file.name,timeout=18)
     if r.status_code==200 and r.content[4:8]==b'ftyp':
         file.write_bytes(r.content)
@@ -35,8 +55,14 @@ for i,prompt in enumerate(combos):
             disabled.add(engine)
             if any(x in status.lower() for x in ("quota","limit","eligibility","401","429")):
                 disabled.update(("wan","causvid"))
+    if file.exists() and not validate(file):
+        file.unlink()
+        status="Rejected by motion or reference check"
+    report.append(dict(id=i,ready=file.exists(),status="ready" if file.exists() else status))
     if file.exists():
         sp.run(["ffmpeg","-loglevel","error","-y","-i",str(file),"-vf","fps=2,scale=160:100,tile=6x1","-frames:v","1","test.jpg"],check=True)
         sheet.paste(Image.open("test.jpg"),(0,i*110))
         print("Stunt ready",i)
 sheet.save("site/stunts.jpg",quality=92)
+
+Path("site/variations.json").write_text(json.dumps(report))
