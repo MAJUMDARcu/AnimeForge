@@ -13,7 +13,7 @@ sheet=Image.new('RGB',(960,4*110))
 import cv2 as cv, numpy as np
 signatures=[]
 report=[]
-disabled=set() if os.getenv("GITHUB_EVENT_NAME")!="push" else {"wan","causvid"}
+disabled=set() if os.getenv("GITHUB_EVENT_NAME")!="push" or os.getenv("TRY_FRESH")=="1" else {"wan","causvid"}
 def validate(file):
     cap=cv.VideoCapture(str(file))
     seq=[]
