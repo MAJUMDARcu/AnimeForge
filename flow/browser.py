@@ -31,11 +31,19 @@ def check_account(page):
     print("Project loaded",page.url.startswith("https://flow.google.com/"),flush=True)
     panel=page.get_by_role("button",name="Close account panel",exact=True)
     if not panel.count():
-        account=page.get_by_role("button",name=re.compile(r"Google Account:",re.I)).filter(visible=True)
-        if not account.count():account=page.get_by_role("button",name="Account details",exact=True).filter(visible=True)
-        account.first.wait_for(timeout=20000)
-        print("Account control visible",flush=True)
-        account.first.click(timeout=15000)
+        # The outer account control remains actionable when the nested Google
+        # Account button is visible but covered by its own container.
+        for locator in (exact(page,"button","Account details").filter(visible=True),
+                        page.get_by_role("button",name=re.compile(r"Google Account:",re.I)).filter(visible=True)):
+            try:
+                locator.first.wait_for(timeout=15000)
+                print("Account control visible",flush=True)
+                locator.first.click(timeout=10000)
+                break
+            except PlaywrightTimeout:
+                continue
+        else:
+            raise RuntimeError("Could not open Flow account panel")
     print("Reading account panel",flush=True)
     expected="dipanmajumdar2005@gmail.com"
     deadline=time.monotonic()+25
