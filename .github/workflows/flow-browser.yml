@@ -24,8 +24,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: flow-browser
-  cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' && inputs.resume_count != '0' }}
+  group: flow-browser-continuity
+  cancel-in-progress: false
 jobs:
   browser:
     if: github.ref == 'refs/heads/main'

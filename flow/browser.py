@@ -96,16 +96,23 @@ def export_shot(page, bb, session_id, seen, index):
 def save_end_frame(page, index):
     print(f"Preparing closing frame for shot {index}",flush=True)
     video=page.locator("video").first
-    page.wait_for_function("document.querySelector('video') && document.querySelector('video').readyState >= 2",timeout=30000)
+    deadline=time.monotonic()+30
+    while video.evaluate("(v)=>v.readyState")<2:
+        if time.monotonic()>deadline:raise RuntimeError("Video preview did not load")
+        time.sleep(.25)
     print("Video ready for seeking",flush=True)
     # Scrub the actual editor timeline just before the 8-second boundary.
     # Clicking the timeline updates the editor's playhead used by Save frame.
     label=page.get_by_text("08",exact=True).filter(visible=True).first
     label.click(timeout=15000)
     print("Clicked final timeline marker",flush=True)
-    page.wait_for_function("document.querySelector('video')?.currentTime > 7.5 && document.querySelector('video')?.currentTime < 8",timeout=12000)
-    page.wait_for_function("document.querySelector('video') && !document.querySelector('video').seeking",timeout=12000)
-    timestamp=video.evaluate("(v)=>v.currentTime")
+    deadline=time.monotonic()+15
+    while True:
+        state=video.evaluate("(v)=>({time:v.currentTime,seeking:v.seeking})")
+        if 7.5<state["time"]<8 and not state["seeking"]:break
+        if time.monotonic()>deadline:raise RuntimeError("Could not seek to the closing frame")
+        time.sleep(.25)
+    timestamp=state["time"]
     print(f"Closing frame seek timestamp {timestamp:.3f}",flush=True)
     save=exact(page,"button","Save frame")
     save.wait_for(state="visible",timeout=15000)
