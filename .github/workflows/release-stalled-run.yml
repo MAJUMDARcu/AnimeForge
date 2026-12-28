@@ -1,0 +1,30 @@
+name: Release stalled AnimeForge runner
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-stalled-run.yml']
+permissions:
+  actions: write
+  contents: read
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Force-cancel only the known stalled setup run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          run_id=52229018268
+          state=$(gh api "repos/$GH_REPO/actions/runs/$run_id" --jq .status)
+          if [ "$state" != completed ]; then
+            gh api --method POST "repos/$GH_REPO/actions/runs/$run_id/force-cancel" || true
+          fi
+          for attempt in $(seq 1 12); do
+            state=$(gh api "repos/$GH_REPO/actions/runs/$run_id" --jq .status)
+            printf 'Stalled run status: %s\n' "$state"
+            if [ "$state" = completed ]; then exit 0; fi
+            sleep 10
+          done
+          exit 1
