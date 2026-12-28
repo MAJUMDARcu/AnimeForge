@@ -132,7 +132,7 @@ def save_end_frame(page, index):
     print(f"Saved closing frame for shot {index} at {timestamp:.3f}s",flush=True)
     return title,timestamp
 
-def generate(page,bb,session_id):
+def configure_generation(page):
     page.goto(PROJECT,wait_until="domcontentloaded",timeout=45000)
     agent_settings=page.get_by_role("button",name="Agent settings",exact=True)
     if agent_settings.count():
@@ -152,6 +152,60 @@ def generate(page,bb,session_id):
     page.get_by_role("link",name="10 credits",exact=True).wait_for(timeout=10000)
     exact(page,"button","Settings trigger").click()
     print("Verified Veo Lite 10-credit setting",flush=True)
+def wait_for_new_shot(page, baseline, expected, seconds):
+    tiles=page.get_by_role("img",name="Generated video thumbnail")
+    deadline=time.monotonic()+seconds
+    refresh_at=time.monotonic()+90
+    checked=set(baseline)
+    while time.monotonic()<deadline:
+        source=tiles.first.get_attribute("src",timeout=10000) if tiles.count() else None
+        if source and source not in checked:
+            checked.add(source)
+            tiles.first.click(timeout=15000)
+            try:
+                page.get_by_text(expected,exact=False).first.wait_for(timeout=10000)
+                return True
+            except PlaywrightTimeout:
+                exact(page,"button","Back button to go to previous page").click()
+                page.get_by_role("textbox",name="What do you want to create?").wait_for(timeout=15000)
+        if time.monotonic()>=refresh_at:
+            print("Refreshing project to synchronize cloud generation status",flush=True)
+            page.goto(PROJECT,wait_until="domcontentloaded",timeout=45000)
+            page.get_by_role("textbox",name="What do you want to create?").wait_for(timeout=15000)
+            refresh_at=float("inf")
+        time.sleep(4)
+    return False
+
+def has_pending_generation(page):
+    pending=page.get_by_text(re.compile(r"^(Generating(?: video)?(?:\\.\\.\\.|…)?|Queued|In progress|[0-9]{1,3}%)$",re.I)).filter(visible=True)
+    return pending.count()>0
+
+def generate_shot(page,run_id,index,prompt,reference):
+    expected=f"AnimeForge run {run_id} shot {index}."
+    for attempt in range(1,3):
+        # Use a newly loaded project and explicit Veo model settings for each submission.
+        configure_generation(page)
+        tiles=page.get_by_role("img",name="Generated video thumbnail")
+        baseline=set(tiles.evaluate_all("(els)=>els.map(e=>e.getAttribute('src')).filter(Boolean)"))
+        choose_reference(page,reference)
+        field=page.get_by_role("textbox",name="What do you want to create?")
+        field.fill(f"{expected} Same two original adult fighters, red-haired woman in orange and black, dark-haired man in teal, same arena, preserve screen direction, exact costumes and faces. {prompt} Start moving immediately from the exact reference pose, carry momentum forward, very fast continuous sakuga martial arts, sharp impact frames, speed lines and agile camera tracking. No idle stance, no repeated moves, no slow motion, no fade, no scene reset, no cuts within shot. 16:9 original battle sound effects only, no music or dialogue.")
+        exact(page,"button","Start generation").click(timeout=15000)
+        print(f"Submitted chained shot {index} (attempt {attempt})",flush=True)
+        if wait_for_new_shot(page,baseline,expected,180):return
+        page.goto(PROJECT,wait_until="domcontentloaded",timeout=45000)
+        page.get_by_role("textbox",name="What do you want to create?").wait_for(timeout=15000)
+        if wait_for_new_shot(page,baseline,expected,12):return
+        if has_pending_generation(page):
+            print(f"Shot {index} remains queued; waiting without resubmitting",flush=True)
+            if wait_for_new_shot(page,baseline,expected,60):return
+            raise RuntimeError(f"Shot {index} is still queued")
+        if attempt==1:
+            print(f"No completed or pending result for shot {index}; retrying once",flush=True)
+    raise RuntimeError(f"Shot {index} did not finish after two attempts")
+
+def generate(page,bb,session_id):
+    page.goto(PROJECT,wait_until="domcontentloaded",timeout=45000)
     run_id=os.getenv("FLOW_RESUME_ID") or os.environ["GITHUB_RUN_ID"]
     resume_count=int(os.getenv("FLOW_RESUME_COUNT","0"))
     if resume_count not in range(5) or (resume_count and not os.getenv("FLOW_RESUME_ID")):
@@ -161,25 +215,12 @@ def generate(page,bb,session_id):
     reference="Martial artists fighting in arena"
     for index,prompt in enumerate(PROMPTS,1):
         tiles=page.get_by_role("img",name="Generated video thumbnail")
+        tiles.first.wait_for(timeout=20000)
         if index<=resume_count:
             tiles.nth(resume_count-index).click(timeout=15000)
             print(f"Recovering existing shot {index}",flush=True)
         else:
-            # Flow virtualizes the project grid, so its visible tile count can stay constant.
-            # Compare the thumbnail identities instead and verify the submitted prompt in the editor.
-            baseline_sources=set(tiles.evaluate_all("(els)=>els.map(e=>e.getAttribute(\'src\')).filter(Boolean)"))
-            choose_reference(page,reference)
-            field=page.get_by_role("textbox",name="What do you want to create?")
-            field.fill(f"AnimeForge run {run_id} shot {index}. Same two original adult fighters, red-haired woman in orange and black, dark-haired man in teal, same arena, preserve screen direction, exact costumes and faces. {prompt} Start moving immediately from the exact reference pose, carry momentum forward, very fast continuous sakuga martial arts, sharp impact frames, speed lines and agile camera tracking. No idle stance, no repeated moves, no slow motion, no fade, no scene reset, no cuts within shot. 16:9 original battle sound effects only, no music or dialogue.")
-            exact(page,"button","Start generation").click(timeout=15000)
-            print(f"Submitted chained shot {index}",flush=True)
-            deadline=time.monotonic()+210
-            while True:
-                source=tiles.first.get_attribute("src",timeout=10000) if tiles.count() else None
-                if source and source not in baseline_sources:break
-                if time.monotonic()>deadline:raise RuntimeError(f"Shot {index} did not finish")
-                time.sleep(4)
-            tiles.first.click(timeout=15000)
+            generate_shot(page,run_id,index,prompt,reference)
         page.get_by_text(f"AnimeForge run {run_id} shot {index}.",exact=False).first.wait_for(timeout=20000)
         print(f"Verified completed shot {index}",flush=True)
         # Export before saving the closing frame, as asset creation changes the project order.
