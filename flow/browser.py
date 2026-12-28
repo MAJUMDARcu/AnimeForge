@@ -115,16 +115,18 @@ def save_end_frame(page, index):
     timestamp=state["time"]
     print(f"Closing frame seek timestamp {timestamp:.3f}",flush=True)
     saved_buttons=page.get_by_role("button",name=re.compile("^Saved frame from "))
-    before=saved_buttons.count()
+    before=set(saved_buttons.locator("img").evaluate_all("(els)=>els.map(e=>e.getAttribute(\'src\')).filter(Boolean)"))
     save=exact(page,"button","Save frame")
     save.wait_for(state="visible",timeout=15000)
     save.click(timeout=15000)
     deadline=time.monotonic()+40
-    while saved_buttons.count()<=before:
+    while True:
+        saved=saved_buttons.first
+        source=saved.locator("img").get_attribute("src",timeout=10000) if saved_buttons.count() else None
+        if source and source not in before:break
         if time.monotonic()>deadline:raise RuntimeError("New saved closing-frame asset did not appear")
         time.sleep(.5)
     # The newly saved asset is the first saved-frame button in the editor strip.
-    saved=saved_buttons.first
     title=saved.get_attribute("aria-label") or saved.locator("img").get_attribute("alt")
     if not title or not title.startswith("Saved frame from "):raise RuntimeError("Saved continuation frame title missing")
     print(f"Saved closing frame for shot {index} at {timestamp:.3f}s",flush=True)
