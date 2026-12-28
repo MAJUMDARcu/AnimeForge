@@ -8,6 +8,7 @@ def run(*args):
 local_shots=os.environ.pop('FLOW_LOCAL_SHOTS', '')=='1'
 sources=json.loads(os.environ.pop('FLOW_CLIP_URLS','[]'))
 if not local_shots:assert len(sources)==5 and len(set(sources))==5
+chain_verified='FLOW_SHOT_ENDS' in os.environ
 ends=json.loads(os.environ.pop('FLOW_SHOT_ENDS','[8,8,8,8,8]'))
 assert len(ends)==5 and all(7.5<=end<=8 for end in ends)
 root=Path('flow-result')
@@ -45,7 +46,10 @@ for i in range(5):
     print('Verified original shot',i+1,v['width'],v['height'],v['duration'],flush=True)
     opening=frame(path,0)
     if previous_end is not None:
-        print(f"Boundary {i}: mean absolute RGB difference {np.mean(np.abs(opening-previous_end)):.4f}",flush=True)
+        difference=float(np.mean(np.abs(opening-previous_end)))
+        print(f"Boundary {i}: mean absolute RGB difference {difference:.4f}",flush=True)
+        if chain_verified and difference>0.05:
+            raise RuntimeError(f"Boundary {i} continuity failed verification ({difference:.4f})")
     if i<4:
         previous_end=frame(path,min(ends[i],float(v["duration"])-0.05))
     # Compress eight seconds of action into 7.6 seconds, keeping the saved end pose.
