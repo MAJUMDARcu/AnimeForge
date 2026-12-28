@@ -163,14 +163,18 @@ def generate(page,bb,session_id):
             tiles.nth(resume_count-index).click(timeout=15000)
             print(f"Recovering existing shot {index}",flush=True)
         else:
-            baseline=tiles.count()
+            # Flow virtualizes the project grid, so its visible tile count can stay constant.
+            # Compare the thumbnail identities instead and verify the submitted prompt in the editor.
+            baseline_sources=set(tiles.evaluate_all("(els)=>els.map(e=>e.getAttribute(\'src\')).filter(Boolean)"))
             choose_reference(page,reference)
             field=page.get_by_role("textbox",name="What do you want to create?")
             field.fill(f"AnimeForge run {run_id} shot {index}. Same two original adult fighters, red-haired woman in orange and black, dark-haired man in teal, same arena, preserve screen direction, exact costumes and faces. {prompt} Start moving immediately from the exact reference pose, carry momentum forward, very fast continuous sakuga martial arts, sharp impact frames, speed lines and agile camera tracking. No idle stance, no repeated moves, no slow motion, no fade, no scene reset, no cuts within shot. 16:9 original battle sound effects only, no music or dialogue.")
             exact(page,"button","Start generation").click(timeout=15000)
             print(f"Submitted chained shot {index}",flush=True)
             deadline=time.monotonic()+210
-            while tiles.count()<=baseline:
+            while True:
+                source=tiles.first.get_attribute("src",timeout=10000) if tiles.count() else None
+                if source and source not in baseline_sources:break
                 if time.monotonic()>deadline:raise RuntimeError(f"Shot {index} did not finish")
                 time.sleep(4)
             tiles.first.click(timeout=15000)
