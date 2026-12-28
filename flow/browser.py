@@ -61,16 +61,34 @@ def check_account(page):
     else:page.keyboard.press("Escape")
     print("Verified intended Google account and sufficient Flow credits",flush=True)
 def choose_reference(page, title):
-    start=exact(page,"button","Start")
-    if not start.count():
-        exact(page,"button","Clear prompt").click(timeout=10000)
-    start.click(timeout=15000)
-    print("Selecting reference",title,flush=True)
-    page.get_by_role("option",name=title,exact=True).first.click(timeout=15000)
-    add=exact(page,"button","Add to prompt")
-    if add.count():add.click(timeout=15000)
-    page.get_by_role("heading",name="Select a frame image").wait_for(state="hidden",timeout=15000)
-    print("Reference selected and applied",flush=True)
+    for attempt in range(1,4):
+        start=exact(page,"button","Start")
+        if not start.count():
+            exact(page,"button","Clear prompt").click(timeout=10000)
+        start.click(timeout=15000)
+        print("Selecting reference",title,flush=True)
+        # The editor can abbreviate media names differently from the asset picker.
+        # Search by the stable visible prefix and select the newest matching asset.
+        prefix=title.rstrip("…").rstrip(".").strip()
+        search=page.get_by_role("textbox",name="Search assets",exact=True)
+        search.wait_for(timeout=10000)
+        option=page.get_by_role("option",name=re.compile("^"+re.escape(prefix)))
+        try:
+            if not option.count():
+                search.fill(prefix)
+            option.first.wait_for(timeout=15000)
+            option.first.click(timeout=15000)
+            add=exact(page,"button","Add to prompt")
+            if add.count():add.click(timeout=15000)
+            page.get_by_role("heading",name="Select a frame image").wait_for(state="hidden",timeout=15000)
+            print("Reference selected and applied",flush=True)
+            return
+        except PlaywrightTimeout:
+            print(f"Reference not ready on picker attempt {attempt}; refreshing asset library",flush=True)
+            close=exact(page,"button","Close").filter(visible=True)
+            if close.count():close.first.click(timeout=10000)
+            configure_generation(page)
+    raise RuntimeError("Continuation reference could not be selected")
 
 def export_shot(page, bb, session_id, seen, index):
     exact(page,"button","Download media").click(timeout=15000)
