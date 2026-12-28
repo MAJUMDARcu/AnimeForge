@@ -72,7 +72,7 @@ def choose_reference(page, title):
         prefix=title.rstrip("…").rstrip(".").strip()
         search=page.get_by_role("textbox",name="Search assets",exact=True)
         search.wait_for(timeout=10000)
-        option=page.get_by_role("option",name=re.compile("^"+re.escape(prefix)))
+        option=page.get_by_role("option",name=title,exact=True)
         try:
             if not option.count():
                 search.fill(prefix)
@@ -111,7 +111,7 @@ def export_shot(page, bb, session_id, seen, index):
         time.sleep(2)
     raise RuntimeError(f"Original download for shot {index} did not arrive")
 
-def save_end_frame(page, index):
+def save_end_frame(page, index, run_id):
     print(f"Preparing closing frame for shot {index}",flush=True)
     video=page.locator("video").first
     deadline=time.monotonic()+30
@@ -147,8 +147,17 @@ def save_end_frame(page, index):
     # The newly saved asset is the first saved-frame button in the editor strip.
     title=saved.get_attribute("aria-label") or saved.locator("img").get_attribute("alt")
     if not title or not title.startswith("Saved frame from "):raise RuntimeError("Saved continuation frame title missing")
-    print(f"Saved closing frame for shot {index} at {timestamp:.3f}s",flush=True)
-    return title,timestamp
+    # Flow can assign identical descriptive names to frames from different runs.
+    # Open the freshly created asset and rename it with the current run and shot.
+    saved.click(timeout=15000)
+    editor=page.get_by_role("textbox",name="Editable text",exact=True)
+    editor.wait_for(timeout=15000)
+    unique_title=f"AF-{run_id}-{index:02d}-END"
+    editor.fill(unique_title)
+    editor.press("Enter")
+    page.get_by_role("heading",name=unique_title,exact=True).wait_for(timeout=15000)
+    print(f"Saved closing frame for shot {index} at {timestamp:.3f}s as {unique_title}",flush=True)
+    return unique_title,timestamp
 
 def configure_generation(page):
     page.goto(PROJECT,wait_until="domcontentloaded",timeout=45000)
@@ -244,7 +253,7 @@ def generate(page,bb,session_id):
         # Export before saving the closing frame, as asset creation changes the project order.
         export_shot(page,bb,session_id,seen,index)
         if index<5:
-            reference,timestamp=save_end_frame(page,index)
+            reference,timestamp=save_end_frame(page,index,run_id)
             ends.append(timestamp)
         else:
             ends.append(8.0)
