@@ -1,9 +1,6 @@
 name: Assemble Flow Veo film
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['flow/assemble.py','.github/workflows/flow.yml']
 permissions:
   contents: read
 jobs:

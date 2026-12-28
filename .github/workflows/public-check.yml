@@ -1,0 +1,31 @@
+name: Public configuration checks
+on:
+  push:
+    paths: ['flow/**', 'tests/test_flow_config.py', '.github/workflows/flow-browser.yml', '.github/workflows/public-check.yml']
+  pull_request:
+    paths: ['flow/**', 'tests/test_flow_config.py', '.github/workflows/flow-browser.yml', '.github/workflows/public-check.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Check Python syntax and public setup
+        run: |
+          python -m compileall -q flow
+          python -m unittest discover -s tests -p test_flow_config.py -v
+      - name: Exercise clean configuration without provider access
+        env:
+          FLOW_PROFILE: '{"project_url":"https://flow.google.com/project/00000000-0000-0000-0000-000000000000","account_email":"example@example.com","reference_title":"My reference"}'
+          FLOW_FIGHT_PROMPT: "A rooftop duel"
+          BROWSERBASE_API_KEY: synthetic-test-key
+          BROWSERBASE_CONTEXT_ID: synthetic-context
+        run: python flow/config.py

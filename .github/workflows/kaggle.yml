@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   render:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'schedule' || github.repository == 'MAJUMDARcu/AnimeForge' || vars.ANIMEFORGE_LEGACY_DEMOS == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 110
     steps:

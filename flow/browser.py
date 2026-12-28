@@ -9,14 +9,11 @@ from urllib.parse import urlparse
 KEY=os.environ["BROWSERBASE_API_KEY"]
 CONTEXT=os.environ["BROWSERBASE_CONTEXT_ID"]
 MODE=os.getenv("FLOW_MODE","login")
-PROJECT="https://flow.google.com/project/b9c0b110-5dee-4a95-8338-96d01c86ad20"
-PROMPTS=[
-    "Immediate explosive boxing entry: three lightning-fast body hooks, elbow slip, wrist trap, shoulder throw counter. Finish mid-motion as the red-haired fighter rolls low across the floor.",
-    "Continue precisely from the rolling body pose and existing momentum in the first frame. Low scissor sweep, handspring dodge, spinning heel kick into forearm block, then the teal fighter launches upward.",
-    "Continue the exact upward jump and screen positions from the reference frame. Rapid aerial exchange with flying knee, double kick, air parry, wall rebound and diving axe kick. End on impact at ground level with dust still moving.",
-    "Continue from the impact and falling rubble in the reference. Lightning blade feint, rapid diagonal dash, three projectile deflections with fiery palm strikes, duck under an energy arc. End as the cyan fighter lunges.",
-    "Continue the exact cyan lunge in the starting frame. Fire spiral counter, a rapid exchange of close-range elbows and knees, a rising flame strike into a cyan shield, explosive shockwave, then both fighters land and hold their positions.",
-]
+from config import validate_environment
+
+PROFILE,FIGHT=validate_environment()
+PROJECT=PROFILE["project_url"]
+PROMPTS=FIGHT["shots"]
 def open_session():
     response=requests.post("https://api.browserbase.com/v1/sessions",headers={"X-BB-API-Key":KEY},json={"timeout":840,"browserSettings":{"context":{"id":CONTEXT,"persist":True},"recordSession":False,"logSession":False,"solveCaptchas":False}},timeout=45)
     if not response.ok:
@@ -26,7 +23,7 @@ def open_session():
     return session
 def exact(page,role,name):
     return page.get_by_role(role,name=name,exact=True)
-def check_account(page):
+def check_account(page, required_credits=0):
     import re
     print("Project loaded",page.url.startswith("https://flow.google.com/"),flush=True)
     panel=page.get_by_role("button",name="Close account panel",exact=True)
@@ -45,7 +42,7 @@ def check_account(page):
         else:
             raise RuntimeError("Could not open Flow account panel")
     print("Reading account panel",flush=True)
-    expected="dipanmajumdar2005@gmail.com"
+    expected=PROFILE["account_email"]
     deadline=time.monotonic()+25
     while time.monotonic()<deadline:
         texts=[]
@@ -62,7 +59,7 @@ def check_account(page):
     else:
         print("Account panel check: intended email visible",expected.lower() in text.lower(),"credit label visible",bool(matches),flush=True)
         raise RuntimeError("Could not verify intended account and Flow credits")
-    if int(matches[0].replace(",",""))<10*(5-int(os.getenv("FLOW_RESUME_COUNT","0"))):
+    if int(matches[0].replace(",",""))<required_credits:
         raise RuntimeError("Insufficient included Flow credits")
     close=page.get_by_role("button",name=re.compile("Close account panel|^Close$",re.I))
     if close.count():close.first.click(timeout=10000)
@@ -167,7 +164,7 @@ def save_end_frame(page, index, run_id):
     print(f"Saved closing frame for shot {index} at {timestamp:.3f}s as {unique_title}",flush=True)
     return unique_title,timestamp
 
-def configure_generation(page):
+def configure_generation(page, required_credits=10):
     page.goto(PROJECT,wait_until="domcontentloaded",timeout=45000)
     agent_settings=page.get_by_role("button",name="Agent settings",exact=True)
     if agent_settings.count():
@@ -176,7 +173,7 @@ def configure_generation(page):
         toggle=exact(page,"button","Flow Agent")
         if toggle.count() and toggle.first.get_attribute("aria-pressed")=="true":
             toggle.first.click(timeout=15000)
-    check_account(page)
+    check_account(page,required_credits)
     print("Opening generation settings",flush=True)
     exact(page,"button","Settings trigger").click(timeout=15000)
     page.get_by_role("radio",name="Video",exact=True).click()
@@ -215,16 +212,19 @@ def has_pending_generation(page):
     pending=page.get_by_text(re.compile(r"^(Generating(?: video)?(?:\\.\\.\\.|…)?|Queued|In progress|[0-9]{1,3}%)$",re.I)).filter(visible=True)
     return pending.count()>0
 
-def generate_shot(page,run_id,index,prompt,reference):
+def generate_shot(page,run_id,index,prompt,reference,budget):
     expected=f"AnimeForge run {run_id} shot {index}."
     for attempt in range(1,3):
         # Use a newly loaded project and explicit Veo model settings for each submission.
-        configure_generation(page)
+        if budget["remaining"] < 10*(6-index):
+            raise RuntimeError("Configured credit request cap would be exceeded")
+        configure_generation(page,10*(6-index))
         tiles=page.get_by_role("img",name="Generated video thumbnail")
         baseline=set(tiles.evaluate_all("(els)=>els.map(e=>e.getAttribute('src')).filter(Boolean)"))
         choose_reference(page,reference)
         field=page.get_by_role("textbox",name="What do you want to create?")
-        field.fill(f"{expected} Same two original adult fighters, red-haired woman in orange and black, dark-haired man in teal, same arena, preserve screen direction, exact costumes and faces. {prompt} Start moving immediately from the exact reference pose, carry momentum forward, very fast continuous sakuga martial arts, sharp impact frames, speed lines and agile camera tracking. No idle stance, no repeated moves, no slow motion, no fade, no scene reset, no cuts within shot. 16:9 original battle sound effects only, no music or dialogue.")
+        field.fill(f"{expected} Title: {FIGHT['title']}. {FIGHT['character_description']} {FIGHT['direction']} {prompt} {FIGHT['style']} Start moving immediately from the exact reference pose, carry momentum forward. No idle stance, no repeated moves, no slow motion, no fade, no scene reset, no cuts within shot. 16:9 original battle sound effects only, no music or dialogue.")
+        budget["remaining"]-=10
         exact(page,"button","Start generation").click(timeout=15000)
         print(f"Submitted chained shot {index} (attempt {attempt})",flush=True)
         if wait_for_new_shot(page,baseline,expected,180):return
@@ -247,7 +247,8 @@ def generate(page,bb,session_id):
         raise RuntimeError("Invalid continuation recovery settings")
     seen=set()
     ends=[]
-    reference="Martial artists fighting in arena"
+    reference=PROFILE["reference_title"]
+    budget={"remaining":FIGHT["max_credits"]}
     for index,prompt in enumerate(PROMPTS,1):
         tiles=page.get_by_role("img",name="Generated video thumbnail")
         tiles.first.wait_for(timeout=20000)
@@ -255,7 +256,7 @@ def generate(page,bb,session_id):
             tiles.nth(resume_count-index).click(timeout=15000)
             print(f"Recovering existing shot {index}",flush=True)
         else:
-            generate_shot(page,run_id,index,prompt,reference)
+            generate_shot(page,run_id,index,prompt,reference,budget)
         page.get_by_text(f"AnimeForge run {run_id} shot {index}.",exact=False).first.wait_for(timeout=20000)
         print(f"Verified completed shot {index}",flush=True)
         # Export before saving the closing frame, as asset creation changes the project order.
@@ -306,7 +307,7 @@ def main():
             if isinstance(exc,PlaywrightTimeout):pass
             else:
                 msg=re.sub(r"https?://\\S+|wss?://\\S+","[url]",str(exc).splitlines()[0])
-                print("Sanitized operation diagnostic:",msg.replace(KEY,"[key]").replace(CONTEXT,"[context]")[:160],flush=True)
+                print("Sanitized operation diagnostic:",msg.replace(KEY,"[key]").replace(CONTEXT,"[context]").replace(PROFILE["account_email"],"[account]")[:160],flush=True)
             if isinstance(exc,PlaywrightTimeout):
                 # Print only the expected controls, never account or session details.
                 try:
