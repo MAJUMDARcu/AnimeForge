@@ -4,11 +4,11 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: Validate setup, connect your cloud account once, or generate a film
+        description: Validate setup, connect once, verify the connection, or generate a film
         required: true
         default: validate
         type: choice
-        options: [validate, login, generate]
+        options: [validate, login, verify, generate]
       fight_prompt:
         description: Optional creative direction for this run (five shot descriptions are in flow/fight.json)
         required: false

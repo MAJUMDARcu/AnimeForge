@@ -12,7 +12,7 @@
 
 1. Click **Use this template** and create your own repository. Choose private if you want your outputs and logs to be private.
 2. Prepare your own Google Flow project with an uploaded character image, and create a free Browserbase account and persistent context.
-3. Follow the [user manual](docs/USER_GUIDE.md) to add three GitHub Actions secrets. Run **Cloud Flow browser → validate**, then **login** once to authorize your own cloud browser.
+3. Follow the [user manual](docs/USER_GUIDE.md) to add three GitHub Actions secrets. Run **Cloud Flow browser → validate**, then **login** once to authorize your own cloud browser. Choose **verify** for a no-generation connection check.
 4. Choose **generate** to create a film. The completed run includes a **Veo-38** artifact with the downloadable video, preview and five original clips.
 
 No local installation, Codex subscription or continuously running laptop is required. Account creation, initial authorization and provider terms acceptance must be completed by each user. Once authenticated, weekly Saturday generation uses the configured account. GitHub schedules can be delayed, disabled after inactivity, or stopped by the user.

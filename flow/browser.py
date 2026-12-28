@@ -15,7 +15,7 @@ PROFILE,FIGHT=validate_environment()
 PROJECT=PROFILE["project_url"]
 PROMPTS=FIGHT["shots"]
 def open_session():
-    response=requests.post("https://api.browserbase.com/v1/sessions",headers={"X-BB-API-Key":KEY},json={"timeout":840,"browserSettings":{"context":{"id":CONTEXT,"persist":True},"recordSession":False,"logSession":False,"solveCaptchas":False}},timeout=45)
+    response=requests.post("https://api.browserbase.com/v1/sessions",headers={"X-BB-API-Key":KEY},json={"timeout":120 if MODE=="verify" else 840,"browserSettings":{"context":{"id":CONTEXT,"persist":True},"recordSession":False,"logSession":False,"solveCaptchas":False}},timeout=45)
     if not response.ok:
         raise RuntimeError(f"Browserbase session creation failed (HTTP {response.status_code})")
     session=response.json()
@@ -212,6 +212,10 @@ def has_pending_generation(page):
     pending=page.get_by_text(re.compile(r"^(Generating(?: video)?(?:\\.\\.\\.|…)?|Queued|In progress|[0-9]{1,3}%)$",re.I)).filter(visible=True)
     return pending.count()>0
 
+def compose_prompt(run_id,index,prompt):
+    expected=f"AnimeForge run {run_id} shot {index}."
+    return f"{expected} Title: {FIGHT['title']}. {FIGHT['character_description']} {FIGHT['direction']} {prompt} {FIGHT['style']} Start moving immediately from the exact reference pose, carry momentum forward. No idle stance, no repeated moves, no slow motion, no fade, no scene reset, no cuts within shot. 16:9 original battle sound effects only, no music or dialogue."
+
 def generate_shot(page,run_id,index,prompt,reference,budget):
     expected=f"AnimeForge run {run_id} shot {index}."
     for attempt in range(1,3):
@@ -223,7 +227,7 @@ def generate_shot(page,run_id,index,prompt,reference,budget):
         baseline=set(tiles.evaluate_all("(els)=>els.map(e=>e.getAttribute('src')).filter(Boolean)"))
         choose_reference(page,reference)
         field=page.get_by_role("textbox",name="What do you want to create?")
-        field.fill(f"{expected} Title: {FIGHT['title']}. {FIGHT['character_description']} {FIGHT['direction']} {prompt} {FIGHT['style']} Start moving immediately from the exact reference pose, carry momentum forward. No idle stance, no repeated moves, no slow motion, no fade, no scene reset, no cuts within shot. 16:9 original battle sound effects only, no music or dialogue.")
+        field.fill(compose_prompt(run_id,index,prompt))
         budget["remaining"]-=10
         exact(page,"button","Start generation").click(timeout=15000)
         print(f"Submitted chained shot {index} (attempt {attempt})",flush=True)
@@ -292,6 +296,16 @@ def main():
                             pass
                     time.sleep(10)
                 else:raise RuntimeError("Cloud Google login has not been completed")
+            elif MODE=="verify":
+                configure_generation(page,0)
+                choose_reference(page,PROFILE["reference_title"])
+                field=page.get_by_role("textbox",name="What do you want to create?")
+                prompt=compose_prompt(os.environ["GITHUB_RUN_ID"],1,PROMPTS[0])
+                field.fill(prompt)
+                if field.evaluate("(e)=>e.value ?? e.innerText").strip()!=prompt:
+                    raise RuntimeError("Custom prompt field did not match the configured text")
+                print("Verified live account, Veo Lite price, reference and custom prompt without generation",flush=True)
+                exact(page,"button","Clear prompt").click(timeout=10000)
             elif MODE=="generate":
                 cdp=browser.new_browser_cdp_session()
                 cdp.send("Browser.setDownloadBehavior",{"behavior":"allow","downloadPath":"downloads","eventsEnabled":True})

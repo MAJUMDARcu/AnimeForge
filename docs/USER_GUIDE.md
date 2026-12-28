@@ -56,6 +56,7 @@ Open **Actions → Cloud Flow browser → Run workflow** on your default branch.
 
 - Select **validate** and run. This checks credentials are present, the profile and shot configuration are valid, and the budget is within bounds. It makes no browser or generation calls.
 - Select **login** and run. Open the running job's **Run Browserbase session** log. Open the Browserbase session dashboard URL printed there. In its live view, complete Google's ordinary sign-in with your own account and follow any security checks yourself. The login window lasts up to 12 minutes; close the live viewer once the job verifies your account and saves the context.
+- Select **verify** to check your saved login, 10-credit Veo setting, image reference and optional prompt in the live cloud browser without submitting a video. This consumes a small amount of browser time but no Flow generation credits.
 - Select **generate**, leave both recovery fields empty/default, and run. You can add a fight direction such as “a rooftop duel with rapid evasions and a spinning kick.” Do not put credentials in the prompt field.
 
 If Google or Browserbase asks you to reauthenticate, repeat **login** yourself. AnimeForge does not solve CAPTCHAs or bypass authentication.
